@@ -35,6 +35,7 @@
       h('button', { class: 'btn', onclick: doScan }, '⌕ ', t('scan')),
       h('button', { class: 'btn' + (ui.demo ? ' on' : ''), onclick: toggleDemo }, '◌ ', t('demo')),
       h('div', { class: 'spacer' }),
+      h('button', { class: 'btn small', id: 'r3pill', style: r3.connected && r3.hidden ? null : 'display:none', title: 'R3PL1C4', onclick: () => { r3.hidden = false; renderR3(); } }, h('span', { class: 'lamp ok' }), 'R3PL1C4'),
       h('div', { class: 'rate', id: 'rateMeter' }),
       h('div', { class: 'lang' }, ['en', 'de'].map(l => h('button', { class: O.lang() === l ? 'on' : '', onclick: () => { O.setLang(l); renderAll(); } }, l.toUpperCase())))
     );
@@ -394,8 +395,21 @@
     renderAll();
   }
 
+  /* ---------- R3PL1C4 LINK (Sounddesign-Training, läuft als Plugin/App auf diesem Rechner) ---------- */
+  const r3 = new O.R3Link(studio, bus, () => sel());
+  function renderR3() {
+    let el = document.getElementById('r3');
+    if (!el) { el = h('div', { id: 'r3' }); document.body.append(el); }
+    const dock = r3.render(h);
+    el.replaceChildren(...(dock ? [dock] : []));
+    const pill = $('#r3pill');
+    if (pill) pill.style.display = r3.connected && r3.hidden ? '' : 'none';
+  }
+  r3.on(renderR3);
+  O.toast = toast;
+
   /* ---------- Laufzeit ---------- */
-  function renderAll() { renderTop(); renderRack(); renderMain(); document.documentElement.lang = O.lang(); }
+  function renderAll() { renderTop(); renderRack(); renderMain(); renderR3(); document.documentElement.lang = O.lang(); }
   const origSave = studio.save.bind(studio);
   studio.save = function () { const all = this.devices; this.devices = all.filter(d => !d.demo); origSave(); this.devices = all; };
   studio.on((type, data) => {
@@ -422,5 +436,6 @@
   // MIDI direkt starten, wenn der Browser es schon erlaubt hat
   if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'midi', sysex: true }).then(p => { if (p.state === 'granted') enableMidi(); }).catch(() => {});
   if (/[?&]demo\b/.test(location.search)) toggleDemo();
+  r3.start();
   window.OMNI_APP = { studio, bus, lib, ui, renderAll };
 })();

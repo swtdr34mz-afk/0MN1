@@ -22,6 +22,13 @@ Part of **SWTD AUDIO**, next to W1R3D, BR41NROD, SYNC0P, SL1D3 and V0LN4.
 - **Monitor**: every MIDI message in and out, in hex
 - English / German
 
+## R3PL1C4 LINK
+
+When [R3PL1C4](https://github.com/swtdr34mz-afk/R3PL1C4) (sound design training, plugin or app) runs on the same
+computer, 0MN1 shows a small R3PL1C4 dock: the target, the match and the next moves. With **Play after edits** on,
+0MN1 plays the target note on the selected synth a moment after you turn a knob, R3PL1C4 hears it and the match
+updates. 0MN1 talks to R3PL1C4 on `127.0.0.1` only (ports 47310–47313); nothing leaves your computer.
+
 ## Roadmap
 
 1. Editors: JV-2080, JD-990, M1, microKORG, Proteus 2000, then SY77 (AFM), Quasar, Alpha Juno, SuperMAX extras (stack/arp/morph), K2500 programs
