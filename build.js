@@ -7,7 +7,7 @@ const version = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'),
 
 let html = src('index.template.html');
 html = html.replace('<!--STYLE-->', () => `<style>\n${src('style.css')}\n</style>`);
-const files = ['sysex.js', 'i18n.js', 'dev-yamaha-fm.js', 'native.js', 'dev-others.js', 'virtual.js', 'midi.js', 'library.js', 'core.js', 'app.js'];
+const files = ['sysex.js', 'i18n.js', 'dev-yamaha-fm.js', 'native.js', 'dev-others.js', 'virtual.js', 'midi.js', 'library.js', 'core.js', 'r3pl1c4.js', 'app.js'];
 const scripts = `<script>window.OMNI = { version: ${JSON.stringify(version)} };</script>\n` + files.map(f => `<script>\n${src(f)}\n</script>`).join('\n');
 html = html.replace('<!--SCRIPTS-->', () => scripts);
 fs.writeFileSync(path.join(__dirname, 'index.html'), html);
