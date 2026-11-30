@@ -177,7 +177,7 @@
         // a synth from the shared descriptions (synths/*.json) knows its own reply - also one shorter than the
         // standard's (the Take 5 sends 3 version bytes, not 4): its own profile, not the generic one
         const own = bytes[1] === 0x7e && O.drivers.find(d => d.identify && d.identify(Array.from(bytes)));
-        if (own) { found.push({ port, driver: own.id, ch: 0, label: own.maker + ' ' + own.name }); return; }
+        if (own) { found.push({ port, driver: own.id, ch: bytes[2] < 16 ? bytes[2] : 0, label: own.maker + ' ' + own.name }); return; }   // (the reply's byte 2: its MIDI channel)
         const id = S.parseIdentity(bytes);
         if (id) { found.push({ port, identity: id, label: S.mfrName(id.mfr) }); return; }
         const n = O.native.parse(bytes);
