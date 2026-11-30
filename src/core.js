@@ -174,6 +174,10 @@
     async scan() {
       const found = [];
       const off = this.bus.on((port, bytes) => {
+        // a synth from the shared descriptions (synths/*.json) knows its own reply - also one shorter than the
+        // standard's (the Take 5 sends 3 version bytes, not 4): its own profile, not the generic one
+        const own = bytes[1] === 0x7e && O.drivers.find(d => d.identify && d.identify(Array.from(bytes)));
+        if (own) { found.push({ port, driver: own.id, ch: bytes[2] < 16 ? bytes[2] : 0, label: own.maker + ' ' + own.name }); return; }   // (the reply's byte 2: its MIDI channel)
         const id = S.parseIdentity(bytes);
         if (id) { found.push({ port, identity: id, label: S.mfrName(id.mfr) }); return; }
         const n = O.native.parse(bytes);
@@ -215,7 +219,7 @@
       report.steps.push({ step: 'sent', bytes: req.length });
       const got = await wait;
       const sys = got.filter(x => x.bytes[0] === 0xf0);
-      if (!sys.length) { report.hints.push(dev.in ? 'noReply' : 'noIn'); if (!d.requests && dev.driver !== 'native') report.hints.push('noRequestSupport'); return report; }
+      if (!sys.length) { report.hints.push(dev.in ? 'noReply' : 'noIn'); if (!d.requests && dev.driver !== 'native') report.hints.push('noRequestSupport'); if (d.description) report.hints.push('swtdSysex'); return report; }
       report.rtt = Math.round(sys[0].ts - t0);
       let truncated = 0, badSum = 0, okCount = 0;
       for (const x of sys) { const r = d.classify(x.bytes); if (!r) continue; if (r.ok === false) badSum++; else okCount++; }

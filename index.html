@@ -321,6 +321,7 @@ canvas.env { flex: 1; min-width: 0; width: 100%; height: 54px; background: #0c09
       h_checksum: 'Checksum errors: your MIDI interface or a merger drops or changes bytes. Try another interface or a direct cable.',
       h_truncated: 'Messages are cut at a fixed size – typical for interfaces with a small SysEx buffer. Try another interface.',
       h_foreign: 'Another device on this port answered. Check the channel/device ID.',
+      h_swtdSysex: 'On the synth, in its global settings: MIDI SysEx ON, and its SysEx cable set to the cable you use (USB or MIDI). On Windows only one program can use a MIDI port: close the DAW (or switch the synth\'s port off there) and other MIDI apps, then try again. In the browser, allow MIDI with SysEx ("control and reprogram MIDI devices").',
       lb_clean: 'Clean: every byte arrived unchanged.', lb_truncated: 'Truncated: the interface cuts long SysEx messages.', lb_changed: 'Changed: bytes arrive altered.', lb_nothing: 'Nothing came back – is the loop cable connected?',
       rtt: 'reply after', found: 'Found', addFound: 'Add all', nothingFound: 'Nothing answered. Old synths (DX7 Mk I, Alpha Juno …) never answer – add them by hand.',
       modTitle: 'Modulation via SysEx', shape: 'Shape', rate: 'Rate', depth: 'Depth', removeMod: 'Remove', modHint: 'Right-click any parameter to modulate it.',
@@ -347,6 +348,7 @@ canvas.env { flex: 1; min-width: 0; width: 100%; height: 54px; background: #0c09
       h_checksum: 'Prüfsummenfehler: Interface oder Merger verschluckt oder verändert Bytes. Anderes Interface oder direktes Kabel probieren.',
       h_truncated: 'Nachrichten werden bei fester Größe abgeschnitten – typisch für Interfaces mit kleinem SysEx-Puffer. Anderes Interface probieren.',
       h_foreign: 'Ein anderes Gerät an diesem Port hat geantwortet. Kanal/Device-ID prüfen.',
+      h_swtdSysex: 'Am Synth in den globalen Einstellungen: MIDI SysEx AN und das SysEx-Kabel auf das Kabel stellen, das du benutzt (USB oder MIDI). Unter Windows kann nur ein Programm einen MIDI-Port benutzen: die DAW schließen (oder dort den Port des Synths abschalten) und andere MIDI-Programme auch, dann noch mal. Im Browser MIDI mit SysEx erlauben („MIDI-Geräte steuern und neu programmieren“).',
       lb_clean: 'Sauber: jedes Byte kam unverändert an.', lb_truncated: 'Abgeschnitten: das Interface kürzt lange SysEx-Nachrichten.', lb_changed: 'Verändert: Bytes kommen anders an.', lb_nothing: 'Nichts kam zurück – steckt das Schleifenkabel?',
       rtt: 'Antwort nach', found: 'Gefunden', addFound: 'Alle hinzufügen', nothingFound: 'Nichts hat geantwortet. Alte Synths (DX7 Mk I, Alpha Juno …) antworten nie – die bitte von Hand hinzufügen.',
       modTitle: 'Modulation per SysEx', shape: 'Form', rate: 'Tempo', depth: 'Tiefe', removeMod: 'Entfernen', modHint: 'Rechtsklick auf einen Parameter moduliert ihn.',
@@ -766,6 +768,7 @@ canvas.env { flex: 1; min-width: 0; width: 100%; height: 54px; background: #0c09
 
   function driverFrom(desc) {
     const sx = desc.sysex || {};
+    // (inquiryReply is a template too)
     const T = { reqEdit: tpl(sx.requestEdit), reqProg: tpl(sx.requestProgram), edit: tpl(sx.editDump), prog: tpl(sx.programDump), inqReply: tpl(sx.inquiryReply) };
     const nameOf = raw => {
       if (!(sx.nameAt >= 0)) return '';
@@ -782,6 +785,8 @@ canvas.env { flex: 1; min-width: 0; width: 100%; height: 54px; background: #0c09
       requests,
       requestProgram: (bank, prog, base = sx.programBase || 0) => build(T.reqProg, bank, prog + base),
       unpack: unpackMsbit7, pack: packMsbit7,
+      // the device inquiry's reply is this synth's (its start, "??" any byte)?
+      identify: m => T.inqReply.length > 0 && m.length >= T.inqReply.length && T.inqReply.every((x, i) => typeof x !== 'number' || m[i] === x),
       classify: m => {
         const a = Array.from(m);
         let r = match(T.prog, a), kind = 'voice';
@@ -1201,6 +1206,10 @@ canvas.env { flex: 1; min-width: 0; width: 100%; height: 54px; background: #0c09
     async scan() {
       const found = [];
       const off = this.bus.on((port, bytes) => {
+        // a synth from the shared descriptions (synths/*.json) knows its own reply - also one shorter than the
+        // standard's (the Take 5 sends 3 version bytes, not 4): its own profile, not the generic one
+        const own = bytes[1] === 0x7e && O.drivers.find(d => d.identify && d.identify(Array.from(bytes)));
+        if (own) { found.push({ port, driver: own.id, ch: bytes[2] < 16 ? bytes[2] : 0, label: own.maker + ' ' + own.name }); return; }   // (the reply's byte 2: its MIDI channel)
         const id = S.parseIdentity(bytes);
         if (id) { found.push({ port, identity: id, label: S.mfrName(id.mfr) }); return; }
         const n = O.native.parse(bytes);
@@ -1242,7 +1251,7 @@ canvas.env { flex: 1; min-width: 0; width: 100%; height: 54px; background: #0c09
       report.steps.push({ step: 'sent', bytes: req.length });
       const got = await wait;
       const sys = got.filter(x => x.bytes[0] === 0xf0);
-      if (!sys.length) { report.hints.push(dev.in ? 'noReply' : 'noIn'); if (!d.requests && dev.driver !== 'native') report.hints.push('noRequestSupport'); return report; }
+      if (!sys.length) { report.hints.push(dev.in ? 'noReply' : 'noIn'); if (!d.requests && dev.driver !== 'native') report.hints.push('noRequestSupport'); if (d.description) report.hints.push('swtdSysex'); return report; }
       report.rtt = Math.round(sys[0].ts - t0);
       let truncated = 0, badSum = 0, okCount = 0;
       for (const x of sys) { const r = d.classify(x.bytes); if (!r) continue; if (r.ok === false) badSum++; else okCount++; }

@@ -42,16 +42,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.strictEqual(d.classify(Uint8Array.from([0xf0, 0x01, 0x35, 0x03, ...pk, 0xf7])).patches[0].name, 'Golden Hour');
     assert.strictEqual(d.classify(Uint8Array.from([0xf0, 0x01, 0x35, 0x03, 1, 2, 3, 0xf7])).ok, false);
     assert.ok(d.description.nrpn.params.find(p => p.n === 29 && p.dump === 27 && p.dumpHigh === 28));
+    assert.ok(d.identify([0xf0, 0x7e, 0x00, 0x06, 0x02, 0x01, 0x35, 0x01, 0x00, 0x00, 1, 2, 7, 0xf7]), 'its inquiry reply');
+    assert.ok(!d.identify([0xf0, 0x7e, 0x00, 0x06, 0x02, 0x01, 0x2d, 0x01, 0x00, 0x00, 1, 2, 7, 0xf7]), 'not another Sequential');
   });
 
   // Ende-zu-Ende mit virtuellen Geräten
   const bus = new O.MidiBus(); const studio = new O.Studio(bus);
   const vdx = O.virtual.virtualDX7(0); const dxPort = bus.addVirtual(vdx);
   const fm = [0, 1, 2, 3].map(u => bus.addVirtual(O.virtual.virtualFM1(u, ['GARGOYLE', 'OFFWORLD', 'COLLAPSE', 'BA-55'][u])));
+  // ein Take 5, wie er antwortet: Identity Reply, Edit-Buffer-Dump
+  const t5raw = Array.from({ length: 4106 }, (_, i) => (i * 13) & 0xff); 'Dark Wurli'.split('').forEach((c, i) => { t5raw[195 + i] = c.charCodeAt(0); }); for (let i = 10; i < 20; i++) t5raw[195 + i] = 32;
+  const t5Port = bus.addVirtual({ name: 'Take 5', kind: 'take5', receive(m, reply) {
+    if (m[1] === 0x7e && m[3] === 0x06 && m[4] === 0x01) reply([0xf0, 0x7e, 0x04, 0x06, 0x02, 0x01, 0x35, 0x01, 0x00, 0x00, 1, 2, 7, 0xf7]);
+    if (m[1] === 0x01 && m[2] === 0x35 && m[3] === 0x06) reply([0xf0, 0x01, 0x35, 0x03, ...O.swtdSynth.packMsbit7(t5raw), 0xf7]);
+  } });
 
   await ok('Erkennung findet virtuellen DX7 und 4 FM-1', async () => {
     const found = await studio.scan();
     assert.ok(found.some(f => f.driver === 'dx7'), 'dx7'); assert.strictEqual(found.filter(f => f.driver === 'native').length, 4);
+  });
+  await ok('Erkennung: der Take 5 bekommt sein eigenes Profil (nicht das allgemeine), SysEx-Test OK', async () => {
+    const found = await studio.scan(); const t = found.find(f => f.in === t5Port);
+    assert.ok(t && t.driver === 'sequential-take-5', JSON.stringify(t)); assert.strictEqual(t.ch, 4, 'its channel (5) from the reply');
+    const dev = studio.add({ driver: t.driver, out: t.out, in: t.in, ch: 0 });
+    const r = await studio.sysexTest(dev.uid); assert.strictEqual(r.verdict, 'ok', JSON.stringify(r));
   });
   const dx = studio.add({ driver: 'dx7', out: dxPort, in: dxPort, ch: 0 });
   await ok('DX7: Voice anfordern → Editor-Puffer gefüllt', async () => { studio.request(dx, 'voice'); await sleep(120); assert.strictEqual(S.asciiName(dx.edit, 145, 10), 'E.PIANO 1'); });
