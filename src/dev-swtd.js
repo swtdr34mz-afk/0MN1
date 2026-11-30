@@ -40,6 +40,7 @@
 
   function driverFrom(desc) {
     const sx = desc.sysex || {};
+    // (inquiryReply is a template too)
     const T = { reqEdit: tpl(sx.requestEdit), reqProg: tpl(sx.requestProgram), edit: tpl(sx.editDump), prog: tpl(sx.programDump), inqReply: tpl(sx.inquiryReply) };
     const nameOf = raw => {
       if (!(sx.nameAt >= 0)) return '';
@@ -56,6 +57,8 @@
       requests,
       requestProgram: (bank, prog, base = sx.programBase || 0) => build(T.reqProg, bank, prog + base),
       unpack: unpackMsbit7, pack: packMsbit7,
+      // the device inquiry's reply is this synth's (its start, "??" any byte)?
+      identify: m => T.inqReply.length > 0 && m.length >= T.inqReply.length && T.inqReply.every((x, i) => typeof x !== 'number' || m[i] === x),
       classify: m => {
         const a = Array.from(m);
         let r = match(T.prog, a), kind = 'voice';
