@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0MN1 – Universal Synth Editor & Librarian · SWTD AUDIO</title>
+<meta name="description" content="0MN1 – one browser interface for all your hardware synths: editor, librarian, SysEx test and modulation via SysEx. Part of SWTD AUDIO.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='8' fill='%230b0a08'/%3E%3Ccircle cx='22' cy='22' r='12' fill='none' stroke='%23ffb000' stroke-width='3.5'/%3E%3Ccircle cx='22' cy='22' r='3.5' fill='%23ffb000'/%3E%3C/svg%3E">
+<style>
+/* 0MN1 – eigener Look der SWTD-AUDIO-Reihe:
+ * warmes Graphit wie ein Rack voller Vintage-Synths, Bernstein-LCD (DX7/M1-Displays), feine Scanlines.
+ * Akzent Bernstein, Signal Grün (online), Rot (Fehler). Schriften in Versalien, fast eckig. */
+:root {
+  --bg: #0b0a08; --bg2: #100e0b; --panel: #15120e; --panel2: #1b1712; --line: #2a241b; --line2: #3a3125;
+  --ink: #f4ead7; --ink2: #c9b998; --ink3: #8d7f66;
+  --amber: #ffb000; --amber2: #ffcf66; --amber-dim: #ffb00022; --amber-glow: #ffb00066;
+  --green: #7dff8a; --red: #ff5a45; --blue: #7fb6ff;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --r: 3px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 2px, #00000018 2px 3px); z-index: 100; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+::selection { background: var(--amber); color: #000; }
+* { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.muted { color: var(--ink3); } .small { font-size: 11.5px; } .pad { padding: 14px; } .warn { color: var(--amber2); } .spacer { flex: 1; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .row.end { justify-content: flex-end; margin-top: 18px; }
+
+.app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+
+/* ---------- Kopfzeile ---------- */
+#top { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: linear-gradient(#17130e, #0e0c09); position: relative; z-index: 5; flex-wrap: wrap; }
+.logo { display: flex; align-items: center; gap: 10px; margin-right: 10px; }
+.logo .word { font: 800 22px/1 var(--mono); letter-spacing: .2em; color: var(--amber); text-shadow: 0 0 12px var(--amber-glow), 0 0 30px #ffb00033; }
+.logo small { display: block; font: 600 8.5px var(--mono); letter-spacing: .3em; color: var(--ink3); margin-top: 5px; }
+.ring svg .core { fill: none; stroke: var(--amber); stroke-width: 2.2; filter: drop-shadow(0 0 4px var(--amber-glow)); }
+.ring svg .ticks line, .big svg .ticks line { stroke: var(--amber2); stroke-width: 1.4; stroke-linecap: round; opacity: .75; }
+.ring svg .ticks { transform-origin: 22px 22px; animation: spin 24s linear infinite; }
+.ring svg .dot, .big svg .dot { fill: var(--amber); animation: pulse 2.4s ease-in-out infinite; transform-origin: 22px 22px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: .35; transform: scale(.7); } }
+.scanning .ring svg .ticks { animation-duration: 1.4s; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; background: #0008; border: 1px solid var(--line2); border-radius: var(--r); padding: 8px 12px; white-space: nowrap; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); transition: border-color .15s, background .15s, color .15s, box-shadow .15s; }
+.btn:hover { border-color: var(--amber); color: var(--amber); background: var(--amber-dim); }
+.btn.primary { background: var(--amber); border-color: var(--amber); color: #120c00; }
+.btn.primary:hover { box-shadow: 0 0 22px var(--amber-glow); color: #120c00; background: var(--amber2); }
+.btn.on { border-color: #3e5d32; color: var(--green); background: #7dff8a10; }
+.btn.ghost { background: transparent; }
+.btn.danger { border-color: #5a2219; color: #ff9a8a; } .btn.danger:hover { background: #ff5a4522; border-color: var(--red); color: var(--red); }
+.btn.small { padding: 5px 9px; font-size: 10px; } .btn.wide { width: calc(100% - 24px); justify-content: center; margin: 12px; }
+.btn:disabled { opacity: .5; pointer-events: none; }
+.lamp { width: 8px; height: 8px; border-radius: 50%; background: #3b3226; display: inline-block; flex: none; box-shadow: inset 0 0 2px #000; }
+.lamp.ok { background: var(--green); box-shadow: 0 0 8px #7dff8aaa; } .lamp.err { background: var(--red); box-shadow: 0 0 8px #ff5a45aa; }
+.rate { font: 10.5px var(--mono); color: var(--ink3); letter-spacing: .08em; }
+.lang { display: flex; border: 1px solid var(--line2); border-radius: var(--r); overflow: hidden; }
+.lang button { background: none; border: 0; padding: 6px 9px; font: 600 10.5px var(--mono); color: var(--ink3); }
+.lang button.on { background: var(--amber); color: #120c00; }
+
+/* ---------- Layout ---------- */
+.layout { display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
+#rack { background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.rack-head { display: flex; justify-content: space-between; padding: 14px 16px 10px; font: 700 10.5px var(--mono); letter-spacing: .25em; color: var(--ink3); text-transform: uppercase; }
+.rack-head .count { color: var(--amber); }
+.rack-list { flex: 1; overflow: auto; padding: 0 10px; }
+.dev { position: relative; background: linear-gradient(#1a1611, #13100c); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px 10px 14px; margin-bottom: 8px; cursor: pointer; transition: border-color .15s; }
+.dev::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--line2); }
+.dev:hover { border-color: var(--line2); } .dev.sel { border-color: var(--amber); box-shadow: 0 0 0 1px #ffb00044, 0 6px 24px #0008; } .dev.sel::before { background: var(--amber); box-shadow: 0 0 8px var(--amber-glow); }
+.dev-top { display: flex; align-items: center; gap: 8px; } .dev-top b { flex: 1; font: 700 13px var(--mono); letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-sub, .dev-port { font: 10.5px var(--mono); color: var(--ink3); margin-top: 4px; letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-mod { font: 700 10px var(--mono); color: var(--amber); margin-top: 5px; letter-spacing: .12em; }
+.lv { font: 700 8.5px var(--mono); letter-spacing: .14em; padding: 2px 5px; border-radius: 2px; border: 1px solid; flex: none; }
+.lv-editor { color: var(--amber); border-color: #6b4a00; } .lv-librarian { color: var(--blue); border-color: #2c4566; } .lv-native { color: var(--green); border-color: #2f5c34; }
+.demo-note { margin: 6px 12px 0; font: 10.5px var(--mono); color: var(--green); }
+
+#main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.main-head { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.main-head .title { flex: 1; min-width: 200px; } .main-head h1 { margin: 0; font: 800 20px var(--mono); letter-spacing: .08em; }
+.main-head .sub { font: 10.5px var(--mono); color: var(--ink3); letter-spacing: .06em; }
+.tabs { display: flex; gap: 2px; background: #0007; border: 1px solid var(--line); border-radius: var(--r); padding: 3px; }
+.tabs button { background: none; border: 0; padding: 7px 13px; border-radius: 2px; font: 600 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink3); }
+.tabs button.on { background: var(--panel2); color: var(--amber); box-shadow: inset 0 -2px 0 var(--amber); }
+.main-body { flex: 1; overflow: auto; padding: 18px 20px 40px; }
+
+.card { background: linear-gradient(#17130f, #120f0b); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+.card h3 { margin: 0 0 10px; font: 700 10.5px var(--mono); letter-spacing: .22em; color: var(--ink2); text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+.card.note { color: var(--ink2); font-size: 13px; }
+.big-card { margin-bottom: 14px; }
+
+/* ---------- Editor ---------- */
+.toolbar { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; margin-bottom: 10px; }
+.lcd { background: radial-gradient(120% 140% at 30% 0%, #2a1d00, #120c00 70%); border: 1px solid #4a3500; border-radius: var(--r); padding: 6px 12px; box-shadow: inset 0 0 18px #000a, 0 0 18px #ffb00014; min-width: 230px; }
+.lcd small { display: block; text-transform: uppercase; font: 600 8.5px var(--mono); letter-spacing: .25em; color: #a77400; }
+.pname { background: transparent; border: 0; outline: 0; font: 700 18px var(--mono); letter-spacing: .14em; color: var(--amber); text-shadow: 0 0 8px var(--amber-glow); width: 100%; padding: 0; text-transform: uppercase; }
+.pname.ro { display: block; }
+.notes { font-size: 12px; color: var(--ink2); margin-bottom: 14px; max-width: 1100px; }
+.ops { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); margin-bottom: 12px; }
+.op { padding: 10px 12px; }
+.op-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.op-head b { font: 800 15px var(--mono); color: var(--amber); letter-spacing: .08em; text-shadow: 0 0 8px var(--amber-glow); }
+canvas.env { flex: 1; min-width: 0; width: 100%; height: 54px; background: #0c0905; border: 1px solid var(--line); border-radius: 2px; }
+.groups { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.algo { margin-left: auto; color: var(--amber); font: 800 13px var(--mono); letter-spacing: .1em; text-shadow: 0 0 8px var(--amber-glow); }
+.prm { display: grid; grid-template-columns: 88px 1fr 54px; align-items: center; gap: 8px; padding: 3px 2px; border-radius: 2px; cursor: ew-resize; user-select: none; touch-action: none; }
+.prm:hover { background: #ffb0000c; }
+.pl { font: 600 9.5px var(--mono); letter-spacing: .08em; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { position: relative; height: 10px; background: #0b0906; border: 1px solid #2c251a; border-radius: 2px; overflow: hidden; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #6b4600, var(--amber)); box-shadow: 0 0 8px #ffb00055; }
+.bar em { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px #fff, 0 0 12px var(--amber); }
+.pv { font: 700 11px var(--mono); color: var(--ink); text-align: right; letter-spacing: .04em; white-space: nowrap; }
+.prm.modded .pl { color: var(--amber); } .prm.modded .pl::before { content: '∿ '; }
+
+.pop { position: fixed; z-index: 60; width: 260px; background: #17120c; border: 1px solid var(--amber); border-radius: var(--r); padding: 12px; box-shadow: 0 20px 60px #000, 0 0 30px #ffb00022; }
+.pop h4 { margin: 0 0 3px; font: 700 11px var(--mono); letter-spacing: .16em; color: var(--amber); text-transform: uppercase; }
+.pop label { display: block; margin-top: 10px; font: 600 9.5px var(--mono); letter-spacing: .15em; color: var(--ink3); text-transform: uppercase; }
+.pop input[type=range] { width: 100%; accent-color: var(--amber); }
+.pop .val { font: 11px var(--mono); color: var(--ink); text-transform: none; letter-spacing: 0; }
+.shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 5px; }
+.shapes button { background: #0006; border: 1px solid var(--line2); border-radius: 2px; padding: 5px; font: 600 9.5px var(--mono); color: var(--ink2); text-transform: uppercase; }
+.shapes button.on { border-color: var(--amber); color: var(--amber); background: var(--amber-dim); }
+.pop .row { margin-top: 12px; justify-content: flex-end; }
+
+/* ---------- Capture ---------- */
+.capture { display: grid; gap: 14px; max-width: 900px; }
+.cap-lcd { background: radial-gradient(120% 140% at 30% 0%, #2a1d00, #120c00 70%); border: 1px solid #4a3500; border-radius: var(--r); padding: 26px; text-align: center; margin-bottom: 14px; color: var(--amber); font: 700 16px var(--mono); letter-spacing: .14em; text-shadow: 0 0 10px var(--amber-glow); text-transform: uppercase; }
+.cap-lcd.live { animation: breathe 1.6s ease-in-out infinite; } .cap-count { font-size: 12px; margin-top: 8px; color: var(--amber2); }
+@keyframes breathe { 50% { box-shadow: inset 0 0 40px #ffb00033, 0 0 30px #ffb00033; } }
+.cap-res { margin-top: 12px; font: 12px var(--mono); color: var(--green); }
+
+/* ---------- Bibliothek ---------- */
+.lib { position: relative; min-height: 100%; }
+.lib-tools { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.search { flex: 1; min-width: 220px; background: #000a; border: 1px solid var(--line2); border-radius: var(--r); padding: 9px 11px; font: 12.5px var(--mono); color: var(--ink); }
+.search:focus { outline: 0; border-color: var(--amber); }
+.seg { display: flex; border: 1px solid var(--line2); border-radius: var(--r); overflow: hidden; }
+.seg button { background: none; border: 0; padding: 7px 11px; font: 600 10.5px var(--mono); letter-spacing: .1em; color: var(--ink3); text-transform: uppercase; }
+.seg button.on { background: var(--panel2); color: var(--amber); }
+.lib-list { display: grid; gap: 6px; }
+.lib-item { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+.lib-item.open { border-color: var(--line2); }
+.lib-row { display: grid; grid-template-columns: 64px 1fr auto 150px auto; gap: 12px; align-items: center; padding: 8px 10px; }
+.kind { font: 700 9px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink3); border: 1px solid var(--line2); border-radius: 2px; padding: 2px 5px; text-align: center; }
+.k-bank { color: var(--amber); border-color: #6b4a00; } .k-voice { color: var(--green); border-color: #2f5c34; }
+.lib-name { font: 700 13px var(--mono); letter-spacing: .05em; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tags i { font: normal 600 9.5px var(--mono); color: var(--ink2); background: #ffffff08; border: 1px solid var(--line); border-radius: 10px; padding: 1px 7px; margin-left: 4px; }
+.acts { display: flex; gap: 4px; }
+.patch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; padding: 0 10px 10px; }
+.patch { text-align: left; background: #0b0906; border: 1px solid var(--line); border-radius: 2px; padding: 6px 8px; font: 700 11.5px var(--mono); color: var(--amber2); letter-spacing: .06em; }
+.patch small { color: var(--ink3); margin-right: 6px; font-weight: 600; }
+.patch:hover { border-color: var(--amber); background: var(--amber-dim); color: var(--amber); }
+.dropzone { display: none; position: absolute; inset: 0; border: 2px dashed var(--amber); border-radius: var(--r); background: #0b0a08e6; color: var(--amber); font: 700 14px var(--mono); letter-spacing: .2em; align-items: center; justify-content: center; text-transform: uppercase; }
+.lib.drag .dropzone { display: flex; }
+
+/* ---------- Test / Monitor ---------- */
+.test { display: grid; gap: 14px; max-width: 900px; }
+.verdict { margin-top: 14px; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line2); font-size: 13px; }
+.verdict ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink2); }
+.v-ok { border-color: #2f5c34; background: #7dff8a0d; } .v-ok b { color: var(--green); }
+.v-fail, .v-corrupt { border-color: #5a2219; background: #ff5a450d; } .v-fail b, .v-corrupt b { color: var(--red); }
+.v-unknown { border-color: #6b4a00; } .v-unknown b { color: var(--amber); }
+.field { display: flex; align-items: center; gap: 7px; color: var(--ink3); font: 600 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.field.col { flex-direction: column; align-items: stretch; margin-top: 12px; }
+.field select, .field input { background: #000; border: 1px solid var(--line2); border-radius: var(--r); padding: 8px 9px; color: var(--ink); font: 12.5px var(--mono); letter-spacing: .02em; text-transform: none; }
+.field select:focus, .field input:focus { outline: 0; border-color: var(--amber); }
+.monitor .row { margin-bottom: 10px; }
+.log { font: 11.5px var(--mono); background: #070604; border: 1px solid var(--line); border-radius: var(--r); padding: 8px; height: calc(100vh - 230px); overflow: auto; }
+.log .l { display: grid; grid-template-columns: 78px 50px 170px 56px 1fr; gap: 8px; padding: 1px 0; white-space: nowrap; }
+.log .l code { color: var(--ink2); overflow: hidden; text-overflow: ellipsis; }
+.log .in .dir { color: var(--green); } .log .out .dir { color: var(--amber); } .log .ts, .log .len, .log .port { color: var(--ink3); overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Start ---------- */
+.welcome { max-width: 1100px; }
+.hero { text-align: center; padding: 30px 0 26px; }
+.hero .big svg { width: 120px; height: 120px; } .hero .big svg .core { fill: none; stroke: var(--amber); stroke-width: 1.6; filter: drop-shadow(0 0 6px var(--amber-glow)); }
+.hero .big svg .ticks { transform-origin: 22px 22px; animation: spin 30s linear infinite; }
+.hero h1 { font: 800 48px var(--mono); letter-spacing: .3em; margin: 8px 0 0; color: var(--amber); text-shadow: 0 0 20px var(--amber-glow), 0 0 60px #ffb00033; padding-left: .3em; }
+.hero p { font: 600 11px var(--mono); letter-spacing: .4em; color: var(--ink3); }
+.support { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin-top: 14px; }
+.sup-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-top: 1px solid #ffffff06; font: 12px var(--mono); gap: 8px; }
+.welcome > .card { margin-bottom: 14px; }
+.welcome > .card .btn { margin-top: 12px; }
+
+/* ---------- Dialog / Toast ---------- */
+.modal { position: fixed; inset: 0; background: #000b; z-index: 70; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px); }
+.dialog { width: min(460px, 92vw); background: #15110c; border: 1px solid var(--line2); border-radius: var(--r); padding: 20px; box-shadow: 0 30px 80px #000; }
+.dialog h2 { margin: 0 0 4px; font: 800 14px var(--mono); letter-spacing: .2em; color: var(--amber); text-transform: uppercase; }
+.toast { position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 20px); background: #1d170f; border: 1px solid var(--amber); color: var(--ink); padding: 10px 16px; border-radius: var(--r); font: 12px var(--mono); opacity: 0; transition: .3s; z-index: 80; box-shadow: 0 10px 40px #000, 0 0 20px #ffb00022; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 820px) {
+  html, body { overflow: auto; } .layout { grid-template-columns: 1fr; } #rack { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
+  .lib-row { grid-template-columns: 56px 1fr auto; } .lib-row .tags, .lib-row > .muted { display: none; }
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header id="top"></header>
+  <div class="layout">
+    <aside id="rack"></aside>
+    <main id="main"></main>
+  </div>
+</div>
+<script>window.OMNI = { version: "0.1.0" };</script>
+<script>
+// 0MN1 – SysEx-Werkzeuge: Prüfsummen, Codecs, Zerlegen von Datenströmen.
+// Reine Logik ohne Browser-Abhängigkeit (läuft auch in Node für die Tests).
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+
+  const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+  const parseHex = s => s.trim().split(/[\s,]+/).filter(Boolean).map(x => parseInt(x, 16));
+
+  // Yamaha: Zweierkomplement der Summe, 7 Bit.
+  const yamahaChecksum = data => { let s = 0; for (const b of data) s += b; return (128 - (s & 0x7f)) & 0x7f; };
+  // Roland: 128 minus (Summe aus Adresse + Daten modulo 128), 7 Bit.
+  const rolandChecksum = data => { let s = 0; for (const b of data) s += b; return (128 - (s % 128)) % 128; };
+
+  // Korg „7 aus 8“: je 7 Datenbytes kommt ein Byte mit den obersten Bits davor.
+  function korgDecode(enc) {
+    const out = [];
+    for (let i = 0; i < enc.length; i += 8) {
+      const msb = enc[i];
+      for (let j = 0; j < 7 && i + 1 + j < enc.length; j++) out.push(enc[i + 1 + j] | (((msb >> j) & 1) << 7));
+    }
+    return out;
+  }
+  function korgEncode(raw) {
+    const out = [];
+    for (let i = 0; i < raw.length; i += 7) {
+      const chunk = raw.slice(i, i + 7);
+      let msb = 0;
+      chunk.forEach((b, j) => { if (b & 0x80) msb |= 1 << j; });
+      out.push(msb, ...chunk.map(b => b & 0x7f));
+    }
+    return out;
+  }
+
+  // Zerlegt einen Byte-Strom (z. B. eine .syx-Datei) in einzelne SysEx-Nachrichten.
+  // Liefert auch, was kaputt ist (fehlendes F7, fremde Bytes) – wichtig für die Diagnose.
+  function splitSysex(bytes) {
+    const msgs = []; const problems = [];
+    let cur = null;
+    for (let i = 0; i < bytes.length; i++) {
+      const b = bytes[i];
+      if (b === 0xf0) { if (cur) problems.push({ at: i, type: 'unterminated', length: cur.length }); cur = [b]; }
+      else if (b === 0xf7) { if (cur) { cur.push(b); msgs.push(Uint8Array.from(cur)); cur = null; } else problems.push({ at: i, type: 'stray-f7' }); }
+      else if (cur) { if (b > 0x7f && b < 0xf8) { problems.push({ at: i, type: 'status-inside', byte: b }); cur = null; } else if (b <= 0x7f) cur.push(b); }
+    }
+    if (cur) problems.push({ at: bytes.length, type: 'unterminated', length: cur.length });
+    return { msgs, problems };
+  }
+  const joinSysex = msgs => { const n = msgs.reduce((a, m) => a + m.length, 0); const out = new Uint8Array(n); let o = 0; for (const m of msgs) { out.set(m, o); o += m.length; } return out; };
+
+  const asciiName = (bytes, start, len) => {
+    let s = ''; for (let i = 0; i < len; i++) { const c = bytes[start + i]; s += c >= 32 && c < 127 ? String.fromCharCode(c) : ' '; }
+    return s.replace(/\s+$/, '');
+  };
+  const writeName = (arr, start, len, name) => { for (let i = 0; i < len; i++) { const c = (name || '').charCodeAt(i); arr[start + i] = c >= 32 && c < 127 ? c : 32; } };
+
+  // Universelle Geräte-Abfrage (Identity Request) und Auswertung der Antwort.
+  const IDENTITY_REQUEST = [0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7];
+  function parseIdentity(m) {
+    if (m.length < 15 || m[0] !== 0xf0 || m[1] !== 0x7e || m[3] !== 0x06 || m[4] !== 0x02) return null;
+    let i = 5; let mfr;
+    if (m[i] === 0) { mfr = [0, m[i + 1], m[i + 2]]; i += 3; } else { mfr = [m[i]]; i += 1; }
+    return { deviceId: m[2], mfr, family: m[i] | (m[i + 1] << 7), member: m[i + 2] | (m[i + 3] << 7), version: Array.from(m.slice(i + 4, i + 8)) };
+  }
+  const MANUFACTURERS = { 0x41: 'Roland', 0x42: 'Korg', 0x43: 'Yamaha', 0x47: 'Akai', 0x18: 'E-mu', 0x07: 'Kurzweil', 0x7d: 'Non-commercial (0MN1 Native)', 0x3e: 'Waldorf', 0x40: 'Kawai', 0x01: 'Sequential', 0x04: 'Moog' };
+  const mfrName = mfr => mfr.length === 1 ? (MANUFACTURERS[mfr[0]] || 'ID ' + hex(mfr)) : 'ID ' + hex(mfr);
+
+  O.sysex = { hex, parseHex, yamahaChecksum, rolandChecksum, korgDecode, korgEncode, splitSysex, joinSysex, asciiName, writeName, IDENTITY_REQUEST, parseIdentity, mfrName, MANUFACTURERS };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 – Texte (Englisch Standard, Deutsch umschaltbar)
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+  const T = {
+    en: {
+      tagline: 'ONE INTERFACE · EVERY SYNTH', enableMidi: 'Enable MIDI', midiOn: 'MIDI ON', midiDenied: 'MIDI blocked', midiUnsupported: 'No WebMIDI',
+      scan: 'Scan', sysexTest: 'SysEx test', demo: 'Demo', studio: 'Studio', addDevice: 'Add device', noDevices: 'No devices yet. Click SCAN or ADD DEVICE – or try DEMO without hardware.',
+      edit: 'Edit', library: 'Library', test: 'Test', monitor: 'Monitor', settings: 'Settings', remove: 'Remove',
+      getVoice: 'Get voice', sendVoice: 'Send voice', getBank: 'Get bank', init: 'Init', store: 'Store', random: 'Variation',
+      lvEditor: 'EDITOR', lvLibrarian: 'LIBRARIAN', lvNative: 'NATIVE', unverified: 'format not yet hardware-tested',
+      receive: 'Receive dump', ready: 'Ready · press Receive, then dump from the device', receiving: 'Listening… trigger the dump on the device', stop: 'Stop', request: 'Request',
+      captured: 'Captured', messages: 'messages', bytes: 'bytes', checksumBad: 'with checksum errors', saved: 'Saved to library',
+      howTo: 'How to dump from the device', search: 'Search patches, names, tags…', thisDevice: 'This device', allDevices: 'All devices',
+      importSyx: 'Import .syx', dropHere: 'Drop .syx files here', empty: 'Library is empty. Receive a dump or import .syx files.',
+      send: 'Send', export: 'Export', del: 'Delete', patches: 'patches', audition: 'Audition',
+      runTest: 'Run SysEx test', loopback: 'Interface loopback test', loopbackHint: 'Connect a MIDI cable from OUT straight back to IN of your interface, then run the test. It sends 4 KB of SysEx and checks every byte.',
+      out: 'MIDI out', in: 'MIDI in', none: '— none —', name: 'Name', type: 'Device type', channel: 'Channel', cancel: 'Cancel', add: 'Add', save: 'Save',
+      v_ok: 'SysEx works. The device answered correctly.', v_fail: 'No answer.', v_corrupt: 'Data arrives damaged.', v_unknown: 'Something answered, but not in the expected format.',
+      h_noOut: 'No MIDI out selected for this device.', h_noIn: 'No MIDI in selected – 0MN1 can send, but not hear the device.',
+      h_noReply: 'Check: MIDI cables both ways, the channel/device ID, and that SysEx receive/transmit is ON in the synth.',
+      h_noRequestSupport: 'This device cannot be asked for data – use "Receive dump" and start the dump on the device.',
+      h_checksum: 'Checksum errors: your MIDI interface or a merger drops or changes bytes. Try another interface or a direct cable.',
+      h_truncated: 'Messages are cut at a fixed size – typical for interfaces with a small SysEx buffer. Try another interface.',
+      h_foreign: 'Another device on this port answered. Check the channel/device ID.',
+      lb_clean: 'Clean: every byte arrived unchanged.', lb_truncated: 'Truncated: the interface cuts long SysEx messages.', lb_changed: 'Changed: bytes arrive altered.', lb_nothing: 'Nothing came back – is the loop cable connected?',
+      rtt: 'reply after', found: 'Found', addFound: 'Add all', nothingFound: 'Nothing answered. Old synths (DX7 Mk I, Alpha Juno …) never answer – add them by hand.',
+      modTitle: 'Modulation via SysEx', shape: 'Shape', rate: 'Rate', depth: 'Depth', removeMod: 'Remove', modHint: 'Right-click any parameter to modulate it.',
+      clearLog: 'Clear', pause: 'Pause', resume: 'Resume', online: 'online', offline: 'not answered yet', demoOn: 'Demo devices active (virtual DX7 + 4 FM-1)',
+      nativeWaiting: 'Waiting for the FM-1 to describe itself…', unit: 'Unit', patchName: 'Patch name', nativeHint: 'This FM-1 mod describes its own parameters – 0MN1 built this editor automatically.'
+    },
+    de: {
+      tagline: 'EINE OBERFLÄCHE · JEDER SYNTH', enableMidi: 'MIDI aktivieren', midiOn: 'MIDI AN', midiDenied: 'MIDI blockiert', midiUnsupported: 'Kein WebMIDI',
+      scan: 'Suchen', sysexTest: 'SysEx-Test', demo: 'Demo', studio: 'Studio', addDevice: 'Gerät hinzufügen', noDevices: 'Noch keine Geräte. SUCHEN oder GERÄT HINZUFÜGEN – oder DEMO ohne Hardware ausprobieren.',
+      edit: 'Editor', library: 'Bibliothek', test: 'Test', monitor: 'Monitor', settings: 'Einstellungen', remove: 'Entfernen',
+      getVoice: 'Voice holen', sendVoice: 'Voice senden', getBank: 'Bank holen', init: 'Init', store: 'Speichern', random: 'Variation',
+      lvEditor: 'EDITOR', lvLibrarian: 'LIBRARIAN', lvNative: 'NATIVE', unverified: 'Format noch nicht an Hardware getestet',
+      receive: 'Dump empfangen', ready: 'Bereit · Empfangen drücken, dann am Gerät dumpen', receiving: 'Hört zu … jetzt den Dump am Gerät starten', stop: 'Stopp', request: 'Anfordern',
+      captured: 'Empfangen', messages: 'Nachrichten', bytes: 'Bytes', checksumBad: 'mit Prüfsummenfehlern', saved: 'In der Bibliothek gespeichert',
+      howTo: 'So schickst du den Dump vom Gerät', search: 'Patches, Namen, Tags suchen …', thisDevice: 'Dieses Gerät', allDevices: 'Alle Geräte',
+      importSyx: '.syx importieren', dropHere: '.syx-Dateien hier ablegen', empty: 'Bibliothek ist leer. Dump empfangen oder .syx-Dateien importieren.',
+      send: 'Senden', export: 'Export', del: 'Löschen', patches: 'Patches', audition: 'Anhören',
+      runTest: 'SysEx-Test starten', loopback: 'Loopback-Test fürs Interface', loopbackHint: 'Steck ein MIDI-Kabel vom OUT direkt zurück in den IN deines Interfaces und starte den Test. Er schickt 4 KB SysEx und prüft jedes Byte.',
+      out: 'MIDI-Out', in: 'MIDI-In', none: '— keiner —', name: 'Name', type: 'Gerätetyp', channel: 'Kanal', cancel: 'Abbrechen', add: 'Hinzufügen', save: 'Speichern',
+      v_ok: 'SysEx funktioniert. Das Gerät hat korrekt geantwortet.', v_fail: 'Keine Antwort.', v_corrupt: 'Daten kommen beschädigt an.', v_unknown: 'Es kam etwas zurück, aber nicht im erwarteten Format.',
+      h_noOut: 'Für dieses Gerät ist kein MIDI-Out gewählt.', h_noIn: 'Kein MIDI-In gewählt – 0MN1 kann senden, das Gerät aber nicht hören.',
+      h_noReply: 'Prüfen: MIDI-Kabel in beide Richtungen, Kanal/Device-ID, und ob SysEx-Empfang/-Senden im Synth AN ist.',
+      h_noRequestSupport: 'Dieses Gerät kann man nicht nach Daten fragen – „Dump empfangen“ nutzen und den Dump am Gerät starten.',
+      h_checksum: 'Prüfsummenfehler: Interface oder Merger verschluckt oder verändert Bytes. Anderes Interface oder direktes Kabel probieren.',
+      h_truncated: 'Nachrichten werden bei fester Größe abgeschnitten – typisch für Interfaces mit kleinem SysEx-Puffer. Anderes Interface probieren.',
+      h_foreign: 'Ein anderes Gerät an diesem Port hat geantwortet. Kanal/Device-ID prüfen.',
+      lb_clean: 'Sauber: jedes Byte kam unverändert an.', lb_truncated: 'Abgeschnitten: das Interface kürzt lange SysEx-Nachrichten.', lb_changed: 'Verändert: Bytes kommen anders an.', lb_nothing: 'Nichts kam zurück – steckt das Schleifenkabel?',
+      rtt: 'Antwort nach', found: 'Gefunden', addFound: 'Alle hinzufügen', nothingFound: 'Nichts hat geantwortet. Alte Synths (DX7 Mk I, Alpha Juno …) antworten nie – die bitte von Hand hinzufügen.',
+      modTitle: 'Modulation per SysEx', shape: 'Form', rate: 'Tempo', depth: 'Tiefe', removeMod: 'Entfernen', modHint: 'Rechtsklick auf einen Parameter moduliert ihn.',
+      clearLog: 'Leeren', pause: 'Pause', resume: 'Weiter', online: 'online', offline: 'noch keine Antwort', demoOn: 'Demo-Geräte aktiv (virtueller DX7 + 4 FM-1)',
+      nativeWaiting: 'Warte, bis sich das FM-1 beschreibt …', unit: 'Unit', patchName: 'Patch-Name', nativeHint: 'Diese FM-1-Mod beschreibt ihre Parameter selbst – 0MN1 hat diesen Editor automatisch gebaut.'
+    }
+  };
+  let lang = (typeof localStorage !== 'undefined' && localStorage.getItem('0mn1.lang')) || ((typeof navigator !== 'undefined' && /^de/i.test(navigator.language)) ? 'de' : 'en');
+  O.t = k => (T[lang] && T[lang][k]) || T.en[k] || k;
+  O.lang = () => lang;
+  O.setLang = l => { lang = l; try { localStorage.setItem('0mn1.lang', l); } catch (e) { /* */ } };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 – Yamaha FM: DX7 / TX7 (inkl. SuperMAX, Grey Matter E!) und TX81Z.
+// Formate nach den Yamaha-MIDI-Implementierungen (VCED/VMEM/ACED).
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+  const S = O.sysex;
+
+  /* ===================== DX7 / TX7 ===================== */
+  // VCED (eine Stimme, ungepackt): 6 × 21 Operator-Bytes (OP6 zuerst), dann globale Werte, Name 145–154.
+  const DX_OP = [
+    ['R1', 99], ['R2', 99], ['R3', 99], ['R4', 99], ['L1', 99], ['L2', 99], ['L3', 99], ['L4', 99],
+    ['BREAK', 99], ['L DEPTH', 99], ['R DEPTH', 99], ['L CURVE', 3], ['R CURVE', 3], ['RATE SCL', 7],
+    ['AMS', 3], ['VEL SENS', 7], ['LEVEL', 99], ['MODE', 1], ['COARSE', 31], ['FINE', 99], ['DETUNE', 14]
+  ];
+  const DX_GLOBAL = [
+    [126, 'P R1', 99], [127, 'P R2', 99], [128, 'P R3', 99], [129, 'P R4', 99],
+    [130, 'P L1', 99], [131, 'P L2', 99], [132, 'P L3', 99], [133, 'P L4', 99],
+    [134, 'ALGORITHM', 31, 1], [135, 'FEEDBACK', 7], [136, 'OSC SYNC', 1],
+    [137, 'LFO SPEED', 99], [138, 'LFO DELAY', 99], [139, 'LFO PMD', 99], [140, 'LFO AMD', 99],
+    [141, 'LFO SYNC', 1], [142, 'LFO WAVE', 5], [143, 'PITCH MOD SENS', 7], [144, 'TRANSPOSE', 48]
+  ];
+  const LFO_WAVES = ['TRIANGLE', 'SAW DOWN', 'SAW UP', 'SQUARE', 'SINE', 'S/HOLD'];
+  const CURVES = ['-LIN', '-EXP', '+EXP', '+LIN'];
+  const NOTE = n => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][n % 12] + (Math.floor(n / 12) - 2); // Yamaha-Zählung: mittleres C = C3
+
+  function dxParams() {
+    const p = [];
+    for (let op = 6; op >= 1; op--) {
+      DX_OP.forEach(([name, max], k) => {
+        const fmt = name === 'DETUNE' ? v => (v - 7 > 0 ? '+' : '') + (v - 7) : name.endsWith('CURVE') ? v => CURVES[v] : name === 'MODE' ? v => (v ? 'FIXED' : 'RATIO') : name === 'BREAK' ? v => NOTE(v + 21) : null;
+        p.push({ index: (6 - op) * 21 + k, group: 'OP' + op, name, min: 0, max, fmt });
+      });
+    }
+    DX_GLOBAL.forEach(([index, name, max, offset]) => {
+      const fmt = name === 'ALGORITHM' ? v => String(v + 1) : name === 'LFO WAVE' ? v => LFO_WAVES[v] : name === 'TRANSPOSE' ? v => NOTE(v + 36) : (name === 'OSC SYNC' || name === 'LFO SYNC') ? v => (v ? 'ON' : 'OFF') : null;
+      const group = name.startsWith('P ') ? 'PITCH EG' : name.startsWith('LFO') || name === 'PITCH MOD SENS' ? 'LFO' : 'VOICE';
+      p.push({ index, group, name, min: 0, max, fmt, offset });
+    });
+    return p;
+  }
+
+  // VMEM (gepackt, 128 Byte) → VCED (155 Byte)
+  function dxUnpack(v) {
+    const out = new Uint8Array(156);
+    for (let op = 0; op < 6; op++) {
+      const s = op * 17, d = op * 21;
+      for (let i = 0; i < 11; i++) out[d + i] = v[s + i] & 0x7f;
+      out[d + 11] = v[s + 11] & 3; out[d + 12] = (v[s + 11] >> 2) & 3;
+      out[d + 13] = v[s + 12] & 7; out[d + 20] = (v[s + 12] >> 3) & 15;
+      out[d + 14] = v[s + 13] & 3; out[d + 15] = (v[s + 13] >> 2) & 7;
+      out[d + 16] = v[s + 14] & 0x7f;
+      out[d + 17] = v[s + 15] & 1; out[d + 18] = (v[s + 15] >> 1) & 31;
+      out[d + 19] = v[s + 16] & 0x7f;
+    }
+    for (let i = 0; i < 8; i++) out[126 + i] = v[102 + i] & 0x7f;
+    out[134] = v[110] & 31; out[135] = v[111] & 7; out[136] = (v[111] >> 3) & 1;
+    for (let i = 0; i < 4; i++) out[137 + i] = v[112 + i] & 0x7f;
+    out[141] = v[116] & 1; out[142] = (v[116] >> 1) & 7; out[143] = (v[116] >> 4) & 7;
+    out[144] = v[117] & 0x7f;
+    for (let i = 0; i < 10; i++) out[145 + i] = v[118 + i] & 0x7f;
+    out[155] = 0x3f;
+    return out;
+  }
+  // VCED → VMEM
+  function dxPack(c) {
+    const v = new Uint8Array(128);
+    for (let op = 0; op < 6; op++) {
+      const s = op * 17, d = op * 21;
+      for (let i = 0; i < 11; i++) v[s + i] = c[d + i];
+      v[s + 11] = (c[d + 11] & 3) | ((c[d + 12] & 3) << 2);
+      v[s + 12] = (c[d + 13] & 7) | ((c[d + 20] & 15) << 3);
+      v[s + 13] = (c[d + 14] & 3) | ((c[d + 15] & 7) << 2);
+      v[s + 14] = c[d + 16];
+      v[s + 15] = (c[d + 17] & 1) | ((c[d + 18] & 31) << 1);
+      v[s + 16] = c[d + 19];
+    }
+    for (let i = 0; i < 8; i++) v[102 + i] = c[126 + i];
+    v[110] = c[134] & 31; v[111] = (c[135] & 7) | ((c[136] & 1) << 3);
+    for (let i = 0; i < 4; i++) v[112 + i] = c[137 + i];
+    v[116] = (c[141] & 1) | ((c[142] & 7) << 1) | ((c[143] & 7) << 4);
+    v[117] = c[144];
+    for (let i = 0; i < 10; i++) v[118 + i] = c[145 + i];
+    return v;
+  }
+  function dxInitVoice() {
+    const c = new Uint8Array(156);
+    for (let op = 0; op < 6; op++) {
+      const d = op * 21;
+      [99, 99, 99, 99, 99, 99, 99, 0].forEach((x, i) => (c[d + i] = x));
+      c[d + 8] = 39; c[d + 15] = 0; c[d + 16] = op === 5 ? 99 : 0; c[d + 18] = 1; c[d + 20] = 7;
+    }
+    [99, 99, 99, 99, 50, 50, 50, 50].forEach((x, i) => (c[126 + i] = x));
+    c[136] = 1; c[137] = 35; c[141] = 1; c[143] = 3; c[144] = 24;
+    S.writeName(c, 145, 10, 'INIT VOICE'); c[155] = 0x3f;
+    return c;
+  }
+  const dxVoiceMsg = (c, ch) => { const d = Array.from(c.slice(0, 155)); return [0xf0, 0x43, ch & 15, 0x00, 0x01, 0x1b, ...d, S.yamahaChecksum(d), 0xf7]; };
+  const dxBankMsg = (voices, ch) => { const d = []; for (let i = 0; i < 32; i++) d.push(...dxPack(voices[i] || dxInitVoice())); return [0xf0, 0x43, ch & 15, 0x09, 0x20, 0x00, ...d, S.yamahaChecksum(d), 0xf7]; };
+
+  function dxClassify(m) {
+    if (m[1] !== 0x43 || (m[2] & 0xf0) !== 0) return null;
+    if (m[3] === 0x00 && m.length === 163) {
+      const d = m.slice(6, 161); const ok = S.yamahaChecksum(d) === m[161];
+      const c = new Uint8Array(156); c.set(d); c[155] = 0x3f;
+      return { kind: 'voice', ok, patches: [{ name: S.asciiName(c, 145, 10), data: c }] };
+    }
+    if (m[3] === 0x09 && m.length === 4104) {
+      const d = m.slice(6, 4102); const ok = S.yamahaChecksum(d) === m[4102];
+      const patches = []; for (let i = 0; i < 32; i++) { const c = dxUnpack(d.slice(i * 128, i * 128 + 128)); patches.push({ name: S.asciiName(c, 145, 10), data: c }); }
+      return { kind: 'bank', ok, patches };
+    }
+    return null;
+  }
+
+  const DX7 = {
+    id: 'dx7', maker: 'Yamaha', name: 'DX7 / TX7', models: ['DX7', 'DX7 SuperMAX', 'DX7 Grey Matter E!', 'TX7', 'TX816/TF1'],
+    level: 'editor', engine: 'fm6', channelLabel: 'MIDI CH', sendDelay: 120,
+    note: 'SuperMAX: Standard voice/bank dumps work for all 16 banks (select the bank on the DX7 first). Stack, arpeggiator, morph and microtuning stay on the SuperMAX panel for now.',
+    manualDump: 'DX7: set FUNCTION 8 to SYS INFO AVAIL, then use MIDI TRANSMIT (same function) to send all 32 voices. With SYS INFO AVAIL a voice is also sent when you select it. Some units and the TX7 answer 0MN1’s dump request directly.',
+    requests: { voice: ch => [0xf0, 0x43, 0x20 | (ch & 15), 0x00, 0xf7], bank: ch => [0xf0, 0x43, 0x20 | (ch & 15), 0x09, 0xf7] },
+    classify: dxClassify,
+    editor: {
+      size: 156, params: dxParams(), init: dxInitVoice,
+      nameAt: [145, 10],
+      voiceMessage: dxVoiceMsg, bankMessage: dxBankMsg,
+      // Parameteränderung live: F0 43 1n 0ggggghh pp vv F7 (g = 0 Voice)
+      paramChange: (index, value, ch) => [0xf0, 0x43, 0x10 | (ch & 15), (index >> 7) & 3, index & 0x7f, value & 0x7f, 0xf7],
+      opCount: 6, opStride: 21, opOrder: 'desc'
+    },
+    bankSize: 32, pack: dxPack, unpack: dxUnpack
+  };
+
+  /* ===================== TX81Z ===================== */
+  // VCED 93 Byte: 4 × 13 (OP4 zuerst), dann globale Werte, Name 77–86, PEG 87–92. ACED 23 Byte: 4 × 5 + 3.
+  const TX_OP = [['AR', 31], ['D1R', 31], ['D2R', 31], ['RR', 15, 1], ['D1L', 15], ['LEVEL SCL', 99], ['RATE SCL', 3], ['EG BIAS', 7], ['AM ENABLE', 1], ['VEL SENS', 7], ['OUTPUT', 99], ['FREQ', 63], ['DETUNE', 6]];
+  const TX_ACED_OP = [['FIX', 1], ['FIX RANGE', 7], ['FINE', 15], ['WAVE', 7], ['SHIFT', 3]];
+  const TX_GLOBAL = [[52, 'ALGORITHM', 7, 'VOICE'], [53, 'FEEDBACK', 7, 'VOICE'], [54, 'LFO SPEED', 99, 'LFO'], [55, 'LFO DELAY', 99, 'LFO'], [56, 'PMD', 99, 'LFO'], [57, 'AMD', 99, 'LFO'], [58, 'LFO SYNC', 1, 'LFO'], [59, 'LFO WAVE', 3, 'LFO'], [60, 'PMS', 7, 'LFO'], [61, 'AMS', 3, 'LFO'], [62, 'TRANSPOSE', 48, 'VOICE'], [63, 'POLY/MONO', 1, 'PERF'], [64, 'PB RANGE', 12, 'PERF'], [65, 'PORTA MODE', 1, 'PERF'], [66, 'PORTA TIME', 99, 'PERF'], [67, 'FC VOLUME', 99, 'PERF'], [68, 'SUSTAIN', 1, 'PERF'], [69, 'PORTA FOOT', 1, 'PERF'], [70, 'CHORUS', 1, 'PERF'], [71, 'MW PITCH', 99, 'PERF'], [72, 'MW AMPL', 99, 'PERF'], [73, 'BC PITCH', 99, 'PERF'], [74, 'BC AMPL', 99, 'PERF'], [75, 'BC P BIAS', 99, 'PERF'], [76, 'BC EG BIAS', 99, 'PERF']];
+  const TX_WAVES = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'];
+  const ACED_BASE = 100; // ACED liegt im Editor-Puffer ab Index 100
+  function txParams() {
+    const p = [];
+    for (let op = 4; op >= 1; op--) {
+      TX_OP.forEach(([name, max, min], k) => p.push({ index: (4 - op) * 13 + k, group: 'OP' + op, name, min: min || 0, max, fmt: name === 'DETUNE' ? v => (v - 3 > 0 ? '+' : '') + (v - 3) : name === 'AM ENABLE' ? v => (v ? 'ON' : 'OFF') : null }));
+      TX_ACED_OP.forEach(([name, max], k) => p.push({ index: ACED_BASE + (4 - op) * 5 + k, group: 'OP' + op, name, min: 0, max, aced: true, fmt: name === 'WAVE' ? v => TX_WAVES[v] : name === 'FIX' ? v => (v ? 'FIXED' : 'RATIO') : null }));
+    }
+    TX_GLOBAL.forEach(([index, name, max, group]) => p.push({ index, group, name, min: 0, max, fmt: name === 'ALGORITHM' ? v => String(v + 1) : name === 'TRANSPOSE' ? v => NOTE(v + 36) : name === 'LFO WAVE' ? v => ['SAW UP', 'SQUARE', 'TRIANGLE', 'S/HOLD'][v] : null }));
+    [['REVERB', 7], ['FC PITCH', 99], ['FC AMPL', 99]].forEach(([name, max], k) => p.push({ index: ACED_BASE + 20 + k, group: 'VOICE', name, min: 0, max, aced: true }));
+    return p;
+  }
+  const ACED_HEAD = [0x4c, 0x4d, 0x20, 0x20, 0x38, 0x39, 0x37, 0x36, 0x41, 0x45]; // "LM  8976AE"
+  function txInit() {
+    const c = new Uint8Array(ACED_BASE + 23);
+    for (let op = 0; op < 4; op++) { const d = op * 13; c[d] = 31; c[d + 3] = 15; c[d + 4] = 15; c[d + 10] = op === 3 ? 90 : 0; c[d + 11] = 4; c[d + 12] = 3; }
+    c[54] = 35; c[60] = 0; c[62] = 24; c[64] = 2; c[67] = 40; c[68] = 1;
+    S.writeName(c, 77, 10, 'INIT VOICE'); [99, 99, 99, 50, 50, 50].forEach((x, i) => (c[87 + i] = x));
+    return c;
+  }
+  const txVced = (c, ch) => { const d = Array.from(c.slice(0, 93)); return [0xf0, 0x43, ch & 15, 0x03, 0x00, 0x5d, ...d, S.yamahaChecksum(d), 0xf7]; };
+  const txAced = (c, ch) => { const d = [...ACED_HEAD, ...Array.from(c.slice(ACED_BASE, ACED_BASE + 23))]; return [0xf0, 0x43, ch & 15, 0x7e, 0x00, 0x21, ...d, S.yamahaChecksum(d), 0xf7]; };
+  function txClassify(m) {
+    if (m[1] !== 0x43 || (m[2] & 0xf0) !== 0) return null;
+    if (m[3] === 0x03 && m.length === 101) {
+      const d = m.slice(6, 99); const c = txInit(); c.set(d);
+      return { kind: 'voice', part: 'vced', ok: S.yamahaChecksum(d) === m[99], patches: [{ name: S.asciiName(c, 77, 10), data: c }] };
+    }
+    if (m[3] === 0x7e && m.length === 41 && S.asciiName(m, 6, 10) === 'LM  8976AE') {
+      const d = m.slice(6, 39); return { kind: 'aced', ok: S.yamahaChecksum(d) === m[39], aced: m.slice(16, 39) };
+    }
+    if (m[3] === 0x04 && m.length === 4104) {
+      const d = m.slice(6, 4102); const patches = [];
+      for (let i = 0; i < 32; i++) patches.push({ name: S.asciiName(d, i * 128 + 57, 10), raw: d.slice(i * 128, i * 128 + 128) });
+      return { kind: 'bank', ok: S.yamahaChecksum(d) === m[4102], patches };
+    }
+    return null;
+  }
+  const TX81Z = {
+    id: 'tx81z', maker: 'Yamaha', name: 'TX81Z', models: ['TX81Z', 'DX11 (voice)'], level: 'editor', engine: 'fm4', channelLabel: 'MIDI CH', sendDelay: 80,
+    note: 'Edits the current voice (VCED + ACED, incl. the 8 waveforms). Banks (VMEM) are stored and sent back 1:1.',
+    manualDump: 'Switch SysEx receive/info on in the TX81Z utility settings so it answers dump requests, or send the voice/bank from its utility pages.',
+    requests: {
+      voice: ch => [0xf0, 0x43, 0x20 | (ch & 15), 0x03, 0xf7],
+      aced: ch => [0xf0, 0x43, 0x20 | (ch & 15), 0x7e, ...ACED_HEAD, 0xf7],
+      bank: ch => [0xf0, 0x43, 0x20 | (ch & 15), 0x04, 0xf7]
+    },
+    classify: txClassify,
+    editor: {
+      size: ACED_BASE + 23, params: txParams(), init: txInit, nameAt: [77, 10],
+      voiceMessage: (c, ch) => [...txAced(c, ch), ...txVced(c, ch)],
+      paramChange: (index, value, ch) => index >= ACED_BASE
+        ? [0xf0, 0x43, 0x10 | (ch & 15), 0x13, index - ACED_BASE, value & 0x7f, 0xf7]
+        : [0xf0, 0x43, 0x10 | (ch & 15), 0x12, index, value & 0x7f, 0xf7],
+      mergeAced: (c, aced) => { c.set(aced, ACED_BASE); return c; },
+      opCount: 4, opStride: 13, opOrder: 'desc'
+    },
+    bankSize: 32
+  };
+
+  O.drivers = O.drivers || [];
+  O.drivers.push(DX7, TX81Z);
+  O.yamahaFm = { dxPack, dxUnpack, dxInitVoice, dxVoiceMsg, dxBankMsg, txInit, txVced, txAced, ACED_BASE };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 Native – eigenes SysEx-Protokoll für Geräte, die sich selbst beschreiben
+// (swtdr34mz-FM-1-Mods, später auch die eigenen Plugins). Spezifikation: docs/0MN1-NATIVE.md
+//
+// Rahmen:  F0 7D 30 4D 31 <unit> <cmd> <payload…> F7     (7D = nicht-kommerzielle ID, "0M1" als Kennung)
+//   unit 0–15 (jedes Gerät eigene Nummer), 7F = an alle
+//   01 HELLO?      → 02 HELLO   payload: JSON {"fw","ver","dev","name"}
+//   03 DESCRIBE?   → 04 DESCRIBE payload: JSON {"params":[{"n","g","min","max","def"}…]}   (Index = Position)
+//   05 STATE?      → 06 STATE   payload: Werte, je 2 Byte (14 Bit, LSB zuerst)
+//   07 SET         payload: Index (2 Byte) + Wert (2 Byte)          – auch vom Gerät gesendet, wenn am Gerät gedreht wird
+//   08 PRESET?     → 09 PRESET  payload: Name (16 ASCII) + Daten 8/7-kodiert
+//   0A LOAD        payload wie 09 – Gerät übernimmt das Preset
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+  const S = O.sysex;
+  const HEAD = [0xf0, 0x7d, 0x30, 0x4d, 0x31];
+  const CMD = { HELLO_Q: 1, HELLO: 2, DESC_Q: 3, DESC: 4, STATE_Q: 5, STATE: 6, SET: 7, PRESET_Q: 8, PRESET: 9, LOAD: 10 };
+
+  const ascii = s => Array.from(s, c => { const x = c.charCodeAt(0); return x < 128 ? x : 63; });
+  const fromAscii = b => String.fromCharCode(...b);
+  const frame = (unit, cmd, payload = []) => [...HEAD, unit & 0x7f, cmd, ...payload, 0xf7];
+  const u14 = v => [v & 0x7f, (v >> 7) & 0x7f];
+  const r14 = (b, i) => b[i] | (b[i + 1] << 7);
+
+  function parse(m) {
+    if (m.length < 8) return null;
+    for (let i = 0; i < 5; i++) if (m[i] !== HEAD[i]) return null;
+    const unit = m[5], cmd = m[6], p = m.slice(7, m.length - 1);
+    const out = { unit, cmd, payload: p };
+    try {
+      if (cmd === CMD.HELLO || cmd === CMD.DESC) out.json = JSON.parse(fromAscii(p));
+      if (cmd === CMD.STATE) { out.values = []; for (let i = 0; i + 1 < p.length; i += 2) out.values.push(r14(p, i)); }
+      if (cmd === CMD.SET) { out.index = r14(p, 0); out.value = r14(p, 2); }
+      if (cmd === CMD.PRESET || cmd === CMD.LOAD) { out.name = S.asciiName(p, 0, 16); out.data = S.korgDecode(Array.from(p.slice(16))); }
+    } catch (e) { out.error = 'bad payload'; }
+    return out;
+  }
+
+  const msg = {
+    hello: unit => frame(unit, CMD.HELLO_Q), describe: unit => frame(unit, CMD.DESC_Q), state: unit => frame(unit, CMD.STATE_Q), preset: unit => frame(unit, CMD.PRESET_Q),
+    set: (unit, index, value) => frame(unit, CMD.SET, [...u14(index), ...u14(value)]),
+    helloReply: (unit, info) => frame(unit, CMD.HELLO, ascii(JSON.stringify(info))),
+    describeReply: (unit, params) => frame(unit, CMD.DESC, ascii(JSON.stringify({ params }))),
+    stateReply: (unit, values) => frame(unit, CMD.STATE, values.flatMap(u14)),
+    presetData: (unit, name, data, cmd = CMD.PRESET) => { const n = new Array(16).fill(32); S.writeName(n, 0, 16, name); return frame(unit, cmd, [...n, ...S.korgEncode(Array.from(data))]); }
+  };
+
+  O.native = { HEAD, CMD, parse, msg };
+
+  O.drivers = O.drivers || [];
+  O.drivers.unshift({
+    id: 'native', maker: 'swtdr34mz', name: 'FM-1 (0MN1 Native)', models: ['M-Vave FM-1 with swtdr34mz mod', 'Any 0MN1 Native device'], level: 'native', channelLabel: 'UNIT', sendDelay: 5,
+    note: 'The device describes itself: 0MN1 builds the editor automatically from the parameter list the mod sends. Works with several FM-1s at once (each mod has its own UNIT number).',
+    manualDump: 'Install a swtdr34mz mod with 0MN1 Native support and connect the FM-1 via USB. 0MN1 finds it by itself.',
+    classify: m => { const p = parse(m); return p ? { kind: p.cmd === CMD.PRESET ? 'voice' : 'native', ok: !p.error, native: p, patches: p.name ? [{ name: p.name, data: p.data }] : undefined } : null; }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 – Geräteprofile für die übrigen Synths.
+// „librarian“: 0MN1 erkennt, prüft (Prüfsumme, Länge), speichert und schickt Dumps zurück.
+// Editoren für diese Geräte folgen schrittweise – Formate ohne Gerätetest sind als `verified: false` markiert.
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+  const S = O.sysex;
+  O.drivers = O.drivers || [];
+
+  // Roland DT1 (Data Set 1): F0 41 dev model 12 <Adresse> <Daten> cs F7 – Prüfsumme über Adresse + Daten.
+  const rolandDT1 = (model, addrLen) => m => {
+    if (m[1] !== 0x41 || m[3] !== model || m[4] !== 0x12 || m.length < 7 + addrLen) return null;
+    const body = m.slice(5, m.length - 2);
+    return { kind: 'dump', ok: S.rolandChecksum(body) === m[m.length - 2], address: S.hex(m.slice(5, 5 + addrLen)) };
+  };
+  const rolandRQ1 = (model, dev, addr, size) => { const b = [...addr, ...size]; return [0xf0, 0x41, dev & 0x7f, model, 0x11, ...b, S.rolandChecksum(b), 0xf7]; };
+
+  O.drivers.push({
+    id: 'sy77', maker: 'Yamaha', name: 'SY77', models: ['SY77', 'TG77', 'SY99'], level: 'librarian', channelLabel: 'MIDI CH', sendDelay: 150, verified: false,
+    note: 'AFM editor planned. Bulk dumps (voices, multis, all) are captured and sent back as they are.',
+    manualDump: 'Use the bulk dump function in the SY77 UTILITY/MIDI pages (1 voice, all voices or all data).',
+    classify: m => (m[1] === 0x43 && (m[2] & 0xf0) === 0 && m[3] === 0x7a) ? { kind: 'dump', ok: true, label: S.asciiName(m, 6, 10) } : null
+  });
+
+  O.drivers.push({
+    id: 'jv2080', maker: 'Roland', name: 'JV-2080', models: ['JV-2080', 'JV-1080', 'XP-50/60/80 (sound engine)'], level: 'librarian', channelLabel: 'DEV ID', defaultChannel: 16, sendDelay: 40, verified: false,
+    note: 'Roland address map. 0MN1 asks for the temporary patch and checks every Roland checksum.',
+    manualDump: 'Use BULK DUMP in the JV-2080 system/utility pages. 0MN1 also asks the JV directly (Device ID = Unit number, default 17).',
+    requests: { patch: dev => rolandRQ1(0x6a, dev, [0x03, 0x00, 0x00, 0x00], [0x00, 0x00, 0x10, 0x00]) },
+    classify: rolandDT1(0x6a, 4)
+  });
+
+  O.drivers.push({
+    id: 'jd990', maker: 'Roland', name: 'JD-990', models: ['JD-990'], level: 'librarian', channelLabel: 'DEV ID', defaultChannel: 16, sendDelay: 40, verified: false,
+    note: 'Roland address map with checksum test. Patch editor (4 tones, structure, FX) is next after the JV.',
+    manualDump: 'Use BULK DUMP in the JD-990 utility pages.',
+    classify: rolandDT1(0x57, 4)
+  });
+
+  O.drivers.push({
+    id: 'alphajuno', maker: 'Roland', name: 'Alpha Juno 2', models: ['Alpha Juno 1', 'Alpha Juno 2', 'MKS-50'], level: 'librarian', channelLabel: 'MIDI CH', sendDelay: 60, verified: false,
+    note: 'Alpha Juno speaks the old Roland format (APR/IPR/BLD). Tone dumps are captured when you select a tone with MIDI EXCL ON.',
+    manualDump: 'Switch MIDI EXCL on in the Alpha Juno MIDI settings, then trigger a bulk dump or select a tone.',
+    classify: m => (m[1] === 0x41 && (m[2] === 0x35 || m[2] === 0x36 || m[2] === 0x37) && m[4] === 0x23) ? { kind: m[2] === 0x37 ? 'bank' : 'dump', ok: true } : null
+  });
+
+  // Korg: F0 42 3n <Modell> <Funktion> … F7
+  const korg = (model, nameLen) => m => {
+    if (m[1] !== 0x42 || (m[2] & 0xf0) !== 0x30 || m[3] !== model) return null;
+    const fn = m[4];
+    const res = { kind: fn === 0x40 ? 'voice' : fn === 0x4c ? 'bank' : 'dump', ok: true };
+    if (fn === 0x40 && nameLen) { const raw = S.korgDecode(Array.from(m.slice(5, m.length - 1))); res.patches = [{ name: S.asciiName(raw, 0, nameLen) }]; }
+    return res;
+  };
+  O.drivers.push({
+    id: 'm1', maker: 'Korg', name: 'M1', models: ['M1', 'M1R', 'M1EX'], level: 'librarian', channelLabel: 'MIDI CH', sendDelay: 100, verified: false,
+    note: 'Programs, combis and global data are stored and sent back. Editor planned.',
+    manualDump: 'Use the MIDI data dump page in the M1 GLOBAL mode (program, combi or all data).',
+    requests: { program: ch => [0xf0, 0x42, 0x30 | (ch & 15), 0x19, 0x10, 0xf7], all: ch => [0xf0, 0x42, 0x30 | (ch & 15), 0x19, 0x0f, 0xf7] },
+    classify: korg(0x19, 10)
+  });
+  O.drivers.push({
+    id: 'microkorg', maker: 'Korg', name: 'microKORG', models: ['microKORG', 'microKORG S', 'MS2000 (format)'], level: 'librarian', channelLabel: 'MIDI CH', sendDelay: 30, verified: false,
+    note: 'Current program dump with name readout. Synth editor via CC/NRPN is planned.',
+    manualDump: 'Enable SysEx in the microKORG MIDI settings, then use its data dump function.',
+    requests: { program: ch => [0xf0, 0x42, 0x30 | (ch & 15), 0x58, 0x10, 0xf7], all: ch => [0xf0, 0x42, 0x30 | (ch & 15), 0x58, 0x1c, 0xf7] },
+    classify: korg(0x58, 12)
+  });
+
+  O.drivers.push({
+    id: 'proteus2000', maker: 'E-mu', name: 'Proteus 2000', models: ['Proteus 2000', 'Audity 2000', 'XL-1', 'Planet Phatt', 'Virtuoso', 'Mo’Phatt'], level: 'librarian', channelLabel: 'DEV ID', sendDelay: 30, verified: false,
+    note: 'E-mu preset dumps are captured in full (they arrive as many small messages). Preset editor planned.',
+    manualDump: 'Use “Send MIDI System Exclusive Data” in the Proteus 2000 controllers/MIDI menu.',
+    classify: m => (m[1] === 0x18 && m[2] === 0x0f) ? { kind: 'dump', ok: true } : null
+  });
+
+  O.drivers.push({
+    id: 'k2500', maker: 'Kurzweil', name: 'K2500RS', models: ['K2000', 'K2500', 'K2500RS', 'K2600'], level: 'librarian', channelLabel: 'DEV ID', sendDelay: 60, verified: false,
+    note: 'VAST is huge – first 0MN1 keeps complete backups. Program editor later.',
+    manualDump: 'Use the SysEx dump/save-via-MIDI function in the K2500 master/utilities pages.',
+    classify: m => (m[1] === 0x07 && m[3] === 0x78) ? { kind: 'dump', ok: true } : null
+  });
+
+  O.drivers.push({
+    id: 'quasar', maker: 'Quasimidi', name: 'Quasar', models: ['Quasar', 'Quasar + T.R.E.', 'Quasar + Hardcore'], level: 'librarian', channelLabel: 'MIDI CH', sendDelay: 80, verified: false,
+    note: 'T.R.E. sounds are ROM – nothing extra to back up. Performances and user sounds are captured.',
+    manualDump: 'Use the bulk dump function in the Quasar MIDI pages.',
+    classify: m => (m[1] === 0x3f) ? { kind: 'dump', ok: true } : null
+  });
+
+  // Fallback: alles, was kein Profil erkennt, landet trotzdem sauber im Librarian.
+  O.drivers.push({
+    id: 'generic', maker: 'Any', name: 'Any SysEx device', models: ['Any MIDI device'], level: 'librarian', channelLabel: 'MIDI CH', sendDelay: 100,
+    note: 'Universal librarian: record whatever the device sends, keep it, send it back. Works with every synth that can dump SysEx.',
+    manualDump: 'Start "Receive dump" in 0MN1, then trigger the bulk dump on the device.',
+    classify: () => ({ kind: 'dump', ok: true })
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 – virtuelle Geräte für den Demo-Modus (ohne Hardware ausprobieren) und für die Tests.
+// Sie antworten wie echte Geräte auf Dump-Anfragen und Parameteränderungen.
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+  const S = O.sysex, N = O.native, Y = O.yamahaFm;
+
+  function virtualDX7(ch = 0) {
+    const bank = [];
+    const names = ['E.PIANO 1', 'BRASS   1', 'TUB BELLS', 'BASS    1', 'STRINGS 1', 'MARIMBA', 'SYN-LEAD', 'HARMONICA'];
+    for (let i = 0; i < 32; i++) {
+      const c = Y.dxInitVoice();
+      S.writeName(c, 145, 10, (names[i % names.length] + (i >= 8 ? ' ' + (Math.floor(i / 8) + 1) : '')).slice(0, 10));
+      c[134] = (i * 5) % 32; c[135] = i % 8;
+      for (let op = 0; op < 6; op++) { const d = op * 21; c[d] = 60 + ((i + op * 7) % 39); c[d + 1] = 30 + ((i * 3 + op) % 60); c[d + 4] = 99; c[d + 5] = 70 + (op * 5) % 29; c[d + 6] = 40 + (i + op) % 50; c[d + 16] = op >= 4 ? 99 : 50 + (i * 7 + op * 11) % 45; c[d + 18] = 1 + (op + i) % 4; }
+      bank.push(c);
+    }
+    let edit = bank[0].slice();
+    return {
+      name: '0MN1 VIRTUAL DX7', kind: 'dx7',
+      receive(m, reply) {
+        if (m[0] !== 0xf0 || m[1] !== 0x43 || (m[2] & 15) !== ch) return;
+        const sub = m[2] & 0xf0;
+        if (sub === 0x20 && m[3] === 0x00) reply(Y.dxVoiceMsg(edit, ch));
+        else if (sub === 0x20 && m[3] === 0x09) reply(Y.dxBankMsg(bank, ch));
+        else if (sub === 0x10) { const idx = ((m[3] & 3) << 7) | m[4]; if (idx < 156) edit[idx] = m[5]; }
+        else if (sub === 0x00 && m[3] === 0x00 && m.length === 163) edit = Uint8Array.from([...m.slice(6, 161), 0x3f]);
+      },
+      get edit() { return edit; }
+    };
+  }
+
+  function virtualFM1(unit, fw) {
+    const params = [
+      { n: 'CUTOFF', g: 'HOME', min: 0, max: 127, def: 90 }, { n: 'RESO', g: 'HOME', min: 0, max: 127, def: 20 },
+      { n: 'DRIVE', g: 'HOME', min: 0, max: 127, def: 10 }, { n: 'LEVEL', g: 'HOME', min: 0, max: 127, def: 100 },
+      { n: 'ATTACK', g: 'ENV', min: 0, max: 127, def: 5 }, { n: 'DECAY', g: 'ENV', min: 0, max: 127, def: 60 },
+      { n: 'SUSTAIN', g: 'ENV', min: 0, max: 127, def: 80 }, { n: 'RELEASE', g: 'ENV', min: 0, max: 127, def: 40 },
+      { n: 'RATE', g: 'LFO', min: 0, max: 127, def: 30 }, { n: 'DEPTH', g: 'LFO', min: 0, max: 127, def: 0 },
+      { n: 'SPACE', g: 'FX', min: 0, max: 127, def: 50 }, { n: 'ALGORITHM', g: 'SELECT', min: 0, max: 21, def: 0 }
+    ];
+    const values = params.map(p => p.def);
+    return {
+      name: '0MN1 VIRTUAL FM-1 #' + (unit + 1), kind: 'native',
+      receive(m, reply) {
+        const p = N.parse(m); if (!p || (p.unit !== unit && p.unit !== 0x7f)) return;
+        if (p.cmd === N.CMD.HELLO_Q) reply(N.msg.helloReply(unit, { fw, ver: '0.1.0', dev: 'FM-1', name: fw }));
+        if (p.cmd === N.CMD.DESC_Q) reply(N.msg.describeReply(unit, params));
+        if (p.cmd === N.CMD.STATE_Q) reply(N.msg.stateReply(unit, values));
+        if (p.cmd === N.CMD.SET && p.index < values.length) values[p.index] = p.value;
+        if (p.cmd === N.CMD.PRESET_Q) reply(N.msg.presetData(unit, fw + ' INIT', values));
+        if (p.cmd === N.CMD.LOAD) p.data.forEach((v, i) => { if (i < values.length) values[i] = v; });
+      },
+      values
+    };
+  }
+
+  O.virtual = { virtualDX7, virtualFM1 };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 – MIDI-Transport: WebMIDI + virtuelle Geräte, Sende-Bus mit Tempolimit pro Port.
+// Der Bus fasst Parameteränderungen zusammen (nur der neueste Wert je Parameter wird gesendet),
+// damit Modulation per SysEx alte Synths nicht überfährt.
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+
+  class Port {
+    constructor(id, name, rate) { this.id = id; this.name = name; this.rate = rate; this.queue = []; this.tokens = 256; this.last = 0; this.sentBytes = 0; this.gapUntil = 0; }
+  }
+
+  class MidiBus {
+    constructor() {
+      this.access = null; this.outputs = new Map(); this.inputs = new Map(); this.virtual = new Map();
+      this.listeners = new Set(); this.portListeners = new Set(); this.status = 'off'; this.error = '';
+      this.timer = null; this.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    }
+    async enable() {
+      if (typeof navigator === 'undefined' || !navigator.requestMIDIAccess) { this.status = 'unsupported'; this.emitPorts(); return false; }
+      try {
+        this.access = await navigator.requestMIDIAccess({ sysex: true });
+        this.access.onstatechange = () => this.scan();
+        this.status = 'on'; this.scan(); return true;
+      } catch (e) { this.status = 'denied'; this.error = e && e.message || String(e); this.emitPorts(); return false; }
+    }
+    scan() {
+      if (this.access) {
+        for (const out of this.access.outputs.values()) if (!this.outputs.has(out.id)) this.outputs.set(out.id, Object.assign(new Port(out.id, out.name, 3125), { dev: out }));
+        for (const [id, p] of this.outputs) if (p.dev && !Array.from(this.access.outputs.keys()).includes(id)) this.outputs.delete(id);
+        for (const inp of this.access.inputs.values()) {
+          if (!this.inputs.has(inp.id)) { this.inputs.set(inp.id, { id: inp.id, name: inp.name, dev: inp }); inp.onmidimessage = e => this.receive(inp.id, e.data, e.timeStamp); }
+        }
+        for (const id of Array.from(this.inputs.keys())) if (this.inputs.get(id).dev && !this.access.inputs.has(id)) this.inputs.delete(id);
+      }
+      this.emitPorts();
+    }
+    // Virtuelles Gerät: eigener Ein- und Ausgang mit gleichem Namen.
+    addVirtual(device) {
+      const id = 'virtual:' + device.name;
+      this.virtual.set(id, device);
+      this.outputs.set(id, new Port(id, device.name, 1e6));
+      this.inputs.set(id, { id, name: device.name, virtual: true });
+      this.emitPorts();
+      return id;
+    }
+    removeVirtual() { for (const id of this.virtual.keys()) { this.outputs.delete(id); this.inputs.delete(id); } this.virtual.clear(); this.emitPorts(); }
+    emitPorts() { this.portListeners.forEach(f => f()); }
+    onPorts(f) { this.portListeners.add(f); return () => this.portListeners.delete(f); }
+    on(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
+    receive(portId, data, ts) { const bytes = data instanceof Uint8Array ? data : Uint8Array.from(data); this.listeners.forEach(f => f(portId, bytes, ts == null ? this.now() : ts)); }
+
+    // Senden. opts.key: gleichartige, noch wartende Nachrichten werden ersetzt (Modulation).
+    // opts.gap: Pause nach der Nachricht in ms (alte Synths brauchen Zeit zum Verarbeiten).
+    send(portId, bytes, opts = {}) {
+      const p = this.outputs.get(portId); if (!p) return false;
+      const msg = { bytes: Uint8Array.from(bytes), key: opts.key, gap: opts.gap || 0 };
+      if (msg.key) { const i = p.queue.findIndex(q => q.key === msg.key); if (i >= 0) { p.queue[i] = msg; return true; } }
+      p.queue.push(msg); this.pump(); return true;
+    }
+    pending(portId) { const p = this.outputs.get(portId); return p ? p.queue.reduce((a, q) => a + q.bytes.length, 0) : 0; }
+    setRate(portId, bytesPerSec) { const p = this.outputs.get(portId); if (p) p.rate = bytesPerSec; }
+    pump() {
+      const t = this.now(); let wait = Infinity;
+      for (const p of this.outputs.values()) {
+        p.tokens = Math.min(Math.max(256, p.rate / 20), p.tokens + (t - p.last) * p.rate / 1000); p.last = t;
+        while (p.queue.length) {
+          if (t < p.gapUntil) { wait = Math.min(wait, p.gapUntil - t); break; }
+          const m = p.queue[0]; const need = Math.min(m.bytes.length, 256);
+          if (p.tokens < need) { wait = Math.min(wait, (need - p.tokens) * 1000 / p.rate); break; }
+          p.queue.shift(); p.tokens -= m.bytes.length; p.sentBytes += m.bytes.length;
+          if (m.gap) p.gapUntil = t + m.gap;
+          this.transmit(p, m.bytes);
+        }
+      }
+      clearTimeout(this.timer);
+      if (wait !== Infinity) this.timer = setTimeout(() => this.pump(), Math.max(1, Math.ceil(wait)));
+    }
+    transmit(p, bytes) {
+      this.listeners.forEach(f => f.out && f.out(p.id, bytes));
+      this.outListeners && this.outListeners.forEach(f => f(p.id, bytes));
+      const v = this.virtual.get(p.id);
+      if (v) { setTimeout(() => v.receive(bytes, reply => setTimeout(() => this.receive(p.id, Uint8Array.from(reply)), 15)), 1); return; }
+      try { p.dev.send(bytes); } catch (e) { this.error = e.message; }
+    }
+    onOut(f) { (this.outListeners = this.outListeners || new Set()).add(f); return () => this.outListeners.delete(f); }
+
+    // Auf passende Antwort warten (für Anfragen, Tests, Erkennung).
+    waitFor(match, ms = 1500) {
+      return new Promise(resolve => {
+        const got = [];
+        const off = this.on((port, bytes, ts) => { if (match(port, bytes)) got.push({ port, bytes, ts }); });
+        setTimeout(() => { off(); resolve(got); }, ms);
+      });
+    }
+  }
+
+  // Gleiches Gerät → gleicher Name auf Ein- und Ausgang. Findet zum Ausgang den passenden Eingang.
+  MidiBus.prototype.matchingInput = function (outId) {
+    const out = this.outputs.get(outId); if (!out) return null;
+    if (this.inputs.has(outId)) return outId;
+    const norm = s => s.toLowerCase().replace(/\b(in|out|input|output|midi)\b/g, '').replace(/[^a-z0-9]/g, '');
+    for (const inp of this.inputs.values()) if (norm(inp.name) === norm(out.name)) return inp.id;
+    return null;
+  };
+
+  O.MidiBus = MidiBus;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 – Librarian-Speicher. IndexedDB im Browser, Speicher im RAM für Node/Tests.
+// Eintrag: { id, driver, device, kind, name, tags[], created, bytes(Uint8Array), patches[{name}] }
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+
+  class Library {
+    constructor() { this.items = []; this.db = null; this.listeners = new Set(); }
+    on(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
+    emit() { this.listeners.forEach(f => f()); }
+    async open() {
+      if (typeof indexedDB === 'undefined') return;
+      this.db = await new Promise(res => {
+        const r = indexedDB.open('0mn1', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('lib', { keyPath: 'id' });
+        r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+      });
+      if (!this.db) return;
+      this.items = await new Promise(res => { const q = this.db.transaction('lib').objectStore('lib').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); });
+      this.items.sort((a, b) => b.created - a.created); this.emit();
+    }
+    put(item) {
+      item = Object.assign({ id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tags: [], created: Date.now() }, item);
+      item.bytes = Uint8Array.from(item.bytes);
+      const i = this.items.findIndex(x => x.id === item.id);
+      if (i >= 0) this.items[i] = item; else this.items.unshift(item);
+      if (this.db) this.db.transaction('lib', 'readwrite').objectStore('lib').put(item);
+      this.emit(); return item;
+    }
+    remove(id) { this.items = this.items.filter(x => x.id !== id); if (this.db) this.db.transaction('lib', 'readwrite').objectStore('lib').delete(id); this.emit(); }
+    search(q, driverId) {
+      q = (q || '').toLowerCase().trim();
+      return this.items.filter(x => (!driverId || x.driver === driverId) && (!q || [x.name, x.device, x.kind, ...(x.tags || []), ...((x.patches || []).map(p => p.name))].join(' ').toLowerCase().includes(q)));
+    }
+  }
+
+  // Automatische Schlagworte aus Patch-Namen (z. B. „E.PIANO“ → keys) – hilft beim Suchen in großen Sammlungen.
+  const TAGS = [[/pian|e\.?p|rhod|wurl|keys|clav/i, 'keys'], [/bass/i, 'bass'], [/str|violin|cello|orch/i, 'strings'], [/brass|horn|trump|trbn/i, 'brass'], [/pad|atmo|space|choir|vox/i, 'pad'], [/lead|solo|sync/i, 'lead'], [/bell|tub|chime|glock|marimba|vibe|celest/i, 'bells'], [/organ|orgn/i, 'organ'], [/drum|kick|snare|perc|tom|hat/i, 'drums'], [/fx|noise|sfx|wind/i, 'fx'], [/guit|gtr|pluck|harp/i, 'pluck'], [/flut|sax|clar|oboe|reed|harmon/i, 'wind']];
+  const autoTags = names => { const out = new Set(); for (const n of names) for (const [re, t] of TAGS) if (re.test(n)) out.add(t); return [...out]; };
+
+  O.Library = Library;
+  O.autoTags = autoTags;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 – Studio-Kern: Geräte im Studio, eingehende Daten zuordnen, Dumps aufnehmen,
+// Modulation per SysEx, Erkennung und SysEx-Test. Keine Oberfläche – testbar in Node.
+(function (g) {
+  const O = g.OMNI = g.OMNI || {};
+  const S = O.sysex;
+  const driver = id => O.drivers.find(d => d.id === id) || O.drivers.find(d => d.id === 'generic');
+
+  class Studio {
+    constructor(bus, store) {
+      this.bus = bus; this.store = store || null; this.devices = []; this.captures = new Map(); this.mods = []; this.listeners = new Set();
+      this.seq = 1; this.modTimer = null; this.t0 = bus.now();
+      bus.on((port, bytes, ts) => this.incoming(port, bytes, ts));
+    }
+    on(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
+    emit(type, data) { this.listeners.forEach(f => f(type, data)); }
+
+    /* ---------- Geräte ---------- */
+    add(opts) {
+      const d = driver(opts.driver);
+      const dev = {
+        uid: opts.uid || 'd' + Date.now().toString(36) + (this.seq++), driver: d.id, name: opts.name || d.name,
+        out: opts.out || null, in: opts.in || null, ch: opts.ch != null ? opts.ch : (d.defaultChannel != null ? d.defaultChannel : 0),
+        online: false, lastSeen: 0, edit: d.editor ? d.editor.init() : null, params: d.editor ? d.editor.params : null, info: null
+      };
+      this.devices.push(dev); this.save(); this.emit('devices'); return dev;
+    }
+    remove(uid) { this.devices = this.devices.filter(d => d.uid !== uid); this.mods = this.mods.filter(m => m.uid !== uid); this.save(); this.emit('devices'); }
+    get(uid) { return this.devices.find(d => d.uid === uid); }
+    update(uid, patch) { Object.assign(this.get(uid), patch); this.save(); this.emit('devices'); }
+    save() {
+      if (typeof localStorage === 'undefined') return;
+      try { localStorage.setItem('0mn1.studio', JSON.stringify(this.devices.map(d => ({ uid: d.uid, driver: d.driver, name: d.name, out: d.out, in: d.in, ch: d.ch, outName: d.out && this.bus.outputs.get(d.out) ? this.bus.outputs.get(d.out).name : d.outName, inName: d.in && this.bus.inputs.get(d.in) ? this.bus.inputs.get(d.in).name : d.inName })))); } catch (e) { /* voll/gesperrt */ }
+    }
+    load() {
+      if (typeof localStorage === 'undefined') return;
+      try { (JSON.parse(localStorage.getItem('0mn1.studio') || '[]')).forEach(s => { const dev = this.add(s); dev.outName = s.outName; dev.inName = s.inName; }); } catch (e) { /* leer */ }
+      this.relink();
+    }
+    // Ports nach einem Neustart über den Namen wiederfinden (IDs ändern sich je nach Browser).
+    relink() {
+      for (const d of this.devices) {
+        if (d.out && !this.bus.outputs.has(d.out) && d.outName) { const p = [...this.bus.outputs.values()].find(p => p.name === d.outName); if (p) d.out = p.id; }
+        if (d.in && !this.bus.inputs.has(d.in) && d.inName) { const p = [...this.bus.inputs.values()].find(p => p.name === d.inName); if (p) d.in = p.id; }
+      }
+      this.emit('devices');
+    }
+    driverOf(dev) { return driver(dev.driver); }
+
+    /* ---------- Senden ---------- */
+    sendTo(dev, bytes, opts = {}) {
+      if (!dev.out) return false;
+      const d = this.driverOf(dev);
+      const { msgs } = S.splitSysex(bytes);
+      if (msgs.length > 1) { msgs.forEach(m => this.bus.send(dev.out, m, { gap: d.sendDelay })); return true; }
+      return this.bus.send(dev.out, bytes, Object.assign({ gap: bytes[0] === 0xf0 && bytes.length > 64 ? d.sendDelay : 0 }, opts));
+    }
+    request(dev, what) {
+      const d = this.driverOf(dev);
+      if (dev.driver === 'native') { const N = O.native.msg; const f = { hello: N.hello, describe: N.describe, state: N.state, voice: N.preset }[what]; if (f) return this.sendTo(dev, f(dev.ch)); return false; }
+      if (!d.requests || !d.requests[what]) return false;
+      return this.sendTo(dev, d.requests[what](dev.ch));
+    }
+    setParam(dev, index, value, opts = {}) {
+      const d = this.driverOf(dev);
+      if (dev.edit) dev.edit[index] = value;
+      if (dev.driver === 'native') return this.sendTo(dev, O.native.msg.set(dev.ch, index, value), { key: dev.uid + ':' + index });
+      if (!d.editor || !d.editor.paramChange) return false;
+      return this.sendTo(dev, d.editor.paramChange(index, value, dev.ch), { key: dev.uid + ':' + index });
+    }
+    sendVoice(dev, data) {
+      const d = this.driverOf(dev);
+      if (dev.driver === 'native') return this.sendTo(dev, O.native.msg.presetData(dev.ch, 'FROM 0MN1', data, O.native.CMD.LOAD));
+      if (!d.editor) return false;
+      if (data) dev.edit = Uint8Array.from(data);
+      return this.sendTo(dev, d.editor.voiceMessage(dev.edit, dev.ch));
+    }
+
+    /* ---------- Empfangen ---------- */
+    incoming(port, bytes, ts) {
+      if (bytes[0] !== 0xf0) return;
+      for (const dev of this.devices.filter(d => d.in === port)) {
+        const d = this.driverOf(dev);
+        const cap = this.captures.get(dev.uid);
+        if (cap) { cap.msgs.push(bytes); cap.last = this.bus.now(); this.emit('capture', { uid: dev.uid, count: cap.msgs.length, bytes: cap.msgs.reduce((a, m) => a + m.length, 0) }); }
+        const r = d.classify(bytes);
+        if (!r || dev.driver === 'generic' && !cap) { continue; }
+        dev.online = true; dev.lastSeen = this.bus.now();
+        if (r.kind === 'native') this.nativeIn(dev, r.native);
+        if (r.kind === 'voice' && r.patches && r.patches[0].data && d.editor !== undefined || (r.kind === 'voice' && dev.driver === 'native')) {
+          if (dev.driver === 'native') { if (r.patches[0].data) r.patches[0].data.forEach((v, i) => { if (dev.edit && i < dev.edit.length) dev.edit[i] = v; }); }
+          else if (r.ok) { dev.edit = Uint8Array.from(r.patches[0].data); if (r.part === 'vced' && dev.aced) d.editor.mergeAced(dev.edit, dev.aced); }
+          this.emit('edit', { uid: dev.uid });
+        }
+        if (r.kind === 'aced' && r.ok) { dev.aced = r.aced; if (dev.edit && d.editor.mergeAced) { d.editor.mergeAced(dev.edit, r.aced); this.emit('edit', { uid: dev.uid }); } }
+        this.emit('rx', { uid: dev.uid, result: r, bytes });
+      }
+    }
+    nativeIn(dev, p) {
+      const C = O.native.CMD;
+      if (p.cmd === C.HELLO) { dev.info = p.json; if (dev.name === 'FM-1 (0MN1 Native)' && p.json && p.json.fw) dev.name = 'FM-1 · ' + p.json.fw; this.emit('devices'); this.request(dev, 'describe'); }
+      if (p.cmd === C.DESC && p.json && p.json.params) {
+        dev.params = p.json.params.map((q, i) => ({ index: i, group: q.g || 'MAIN', name: q.n, min: q.min || 0, max: q.max != null ? q.max : 127 }));
+        dev.edit = new Uint16Array(dev.params.length); p.json.params.forEach((q, i) => (dev.edit[i] = q.def || 0));
+        this.emit('edit', { uid: dev.uid }); this.request(dev, 'state');
+      }
+      if (p.cmd === C.STATE && dev.edit) { p.values.forEach((v, i) => { if (i < dev.edit.length) dev.edit[i] = v; }); this.emit('edit', { uid: dev.uid }); }
+      if (p.cmd === C.SET && dev.edit && p.index < dev.edit.length) { dev.edit[p.index] = p.value; const m = this.mods.find(m => m.uid === dev.uid && m.index === p.index); if (m) m.base = p.value; this.emit('param', { uid: dev.uid, index: p.index }); }
+    }
+
+    /* ---------- Dumps aufnehmen ---------- */
+    startCapture(uid, quietMs = 2500) {
+      const cap = { msgs: [], started: this.bus.now(), last: this.bus.now(), quietMs };
+      this.captures.set(uid, cap); this.emit('capture', { uid, count: 0, bytes: 0, active: true });
+      return new Promise(resolve => {
+        const check = () => {
+          const c = this.captures.get(uid); if (c !== cap) return resolve(null);
+          const idle = this.bus.now() - cap.last;
+          if ((cap.msgs.length && idle > quietMs) || cap.stop) { this.captures.delete(uid); this.emit('capture', { uid, done: true, count: cap.msgs.length }); return resolve(cap.msgs.length ? this.describeCapture(uid, cap.msgs) : null); }
+          setTimeout(check, 100);
+        };
+        setTimeout(check, 100);
+      });
+    }
+    stopCapture(uid) { const c = this.captures.get(uid); if (c) c.stop = true; }
+    describeCapture(uid, msgs) {
+      const dev = this.get(uid); const d = this.driverOf(dev);
+      let bad = 0; const patches = []; let kind = 'dump';
+      for (const m of msgs) { const r = d.classify(m) || {}; if (r.ok === false) bad++; if (r.patches) patches.push(...r.patches); if (r.kind === 'bank') kind = 'bank'; else if (r.kind === 'voice' && msgs.length <= 2 && kind !== 'bank') kind = 'voice'; }
+      return { uid, driver: d.id, device: dev.name, kind, msgs, bytes: S.joinSysex(msgs), bad, patches };
+    }
+
+    /* ---------- Modulation per SysEx ---------- */
+    // shape: sine | triangle | square | saw | random | drift   rate: Hz   depth: 0–1 (Anteil des Wertebereichs)
+    modulate(uid, index, opts) {
+      const dev = this.get(uid); const prm = dev.params.find(p => p.index === index); if (!prm) return null;
+      this.unmodulate(uid, index);
+      const m = Object.assign({ uid, index, shape: 'sine', rate: 0.5, depth: 0.25, base: dev.edit[index], phase: 0, rnd: 0, rndTarget: 0, last: -1 }, opts);
+      this.mods.push(m); this.startMods(); this.emit('mods'); return m;
+    }
+    unmodulate(uid, index) {
+      const m = this.mods.find(m => m.uid === uid && m.index === index); if (!m) return;
+      this.mods = this.mods.filter(x => x !== m); const dev = this.get(uid); if (dev) this.setParam(dev, index, m.base); this.emit('mods');
+    }
+    modValue(m, dt) {
+      m.phase = (m.phase + m.rate * dt) % 1; const ph = m.phase;
+      let w;
+      switch (m.shape) {
+        case 'triangle': w = 1 - 4 * Math.abs(ph - 0.5); break;
+        case 'square': w = ph < 0.5 ? 1 : -1; break;
+        case 'saw': w = 2 * ph - 1; break;
+        case 'random': if (ph < m.lastPh) m.rnd = Math.random() * 2 - 1; w = m.rnd; break;
+        case 'drift': if (ph < m.lastPh) m.rndTarget = Math.random() * 2 - 1; m.rnd += (m.rndTarget - m.rnd) * Math.min(1, dt * m.rate * 3); w = m.rnd; break;
+        default: w = Math.sin(ph * 2 * Math.PI);
+      }
+      m.lastPh = ph; return w;
+    }
+    tickMods(dt) {
+      for (const m of this.mods) {
+        const dev = this.get(m.uid); if (!dev) continue; const prm = dev.params.find(p => p.index === m.index);
+        const span = prm.max - prm.min; const w = this.modValue(m, dt);
+        const v = Math.round(Math.max(prm.min, Math.min(prm.max, m.base + w * m.depth * span)));
+        m.live = v;
+        if (v !== m.last) { m.last = v; this.setParam(dev, m.index, v); dev.edit[m.index] = m.base; }
+      }
+      if (this.mods.length) this.emit('modtick');
+    }
+    startMods() {
+      if (this.modTimer || typeof setInterval === 'undefined') return;
+      let last = this.bus.now();
+      this.modTimer = setInterval(() => { const t = this.bus.now(); this.tickMods((t - last) / 1000); last = t; if (!this.mods.length) { clearInterval(this.modTimer); this.modTimer = null; } }, 40);
+    }
+
+    /* ---------- Erkennung ---------- */
+    async scan() {
+      const found = [];
+      const off = this.bus.on((port, bytes) => {
+        const id = S.parseIdentity(bytes);
+        if (id) { found.push({ port, identity: id, label: S.mfrName(id.mfr) }); return; }
+        const n = O.native.parse(bytes);
+        if (n && n.cmd === O.native.CMD.HELLO) { found.push({ port, driver: 'native', unit: n.unit, label: 'FM-1 · ' + ((n.json && n.json.fw) || 'Native'), info: n.json }); return; }
+        if (bytes[1] === 0x43 && (bytes[2] & 0xf0) === 0) {
+          for (const did of ['dx7', 'tx81z']) { const r = driver(did).classify(bytes); if (r) { found.push({ port, driver: did, ch: bytes[2] & 15, label: driver(did).name }); break; } }
+        }
+      });
+      for (const out of this.bus.outputs.values()) {
+        this.bus.send(out.id, S.IDENTITY_REQUEST);
+        this.bus.send(out.id, O.native.msg.hello(0x7f));
+        this.bus.send(out.id, driver('tx81z').requests.voice(0), { gap: 200 });
+        this.bus.send(out.id, driver('dx7').requests.voice(0), { gap: 200 });
+      }
+      await new Promise(r => setTimeout(r, 2200));
+      off();
+      // Zum Eingang den passenden Ausgang suchen (gleicher Name).
+      return found.map(f => {
+        const inName = this.bus.inputs.get(f.port) ? this.bus.inputs.get(f.port).name : f.port;
+        const out = [...this.bus.outputs.values()].find(o => o.id === f.port || o.name === inName);
+        if (f.identity) {
+          const m = f.identity.mfr[0];
+          f.driver = m === 0x41 ? 'jv2080' : m === 0x42 ? 'microkorg' : m === 0x18 ? 'proteus2000' : m === 0x07 ? 'k2500' : m === 0x3f ? 'quasar' : 'generic';
+          f.ch = f.identity.deviceId === 0x7f ? 0 : f.identity.deviceId;
+        }
+        return Object.assign(f, { in: f.port, out: out ? out.id : null, inName });
+      }).filter((f, i, a) => a.findIndex(x => x.in === f.in && x.driver === f.driver && x.unit === f.unit) === i);
+    }
+
+    /* ---------- SysEx-Test ---------- */
+    async sysexTest(uid) {
+      const dev = this.get(uid); const d = this.driverOf(dev); const t0 = this.bus.now();
+      const report = { device: dev.name, steps: [], verdict: 'fail', hints: [] };
+      if (!dev.out) { report.hints.push('noOut'); return report; }
+      if (!dev.in) report.hints.push('noIn');
+      const req = dev.driver === 'native' ? O.native.msg.hello(dev.ch) : d.requests ? Object.values(d.requests)[0](dev.ch) : S.IDENTITY_REQUEST;
+      const wait = this.bus.waitFor(port => port === dev.in, 3500);
+      this.bus.send(dev.out, req);
+      report.steps.push({ step: 'sent', bytes: req.length });
+      const got = await wait;
+      const sys = got.filter(x => x.bytes[0] === 0xf0);
+      if (!sys.length) { report.hints.push(dev.in ? 'noReply' : 'noIn'); if (!d.requests && dev.driver !== 'native') report.hints.push('noRequestSupport'); return report; }
+      report.rtt = Math.round(sys[0].ts - t0);
+      let truncated = 0, badSum = 0, okCount = 0;
+      for (const x of sys) { const r = d.classify(x.bytes); if (!r) continue; if (r.ok === false) badSum++; else okCount++; }
+      const sizes = sys.map(x => x.bytes.length);
+      if (sizes.some(s => s === 256 || s === 128 || s === 1024)) truncated++;
+      report.steps.push({ step: 'received', messages: sys.length, sizes });
+      if (badSum) { report.verdict = 'corrupt'; report.hints.push('checksum'); }
+      else if (truncated && !okCount) { report.verdict = 'corrupt'; report.hints.push('truncated'); }
+      else if (okCount) report.verdict = 'ok';
+      else { report.verdict = 'unknown'; report.hints.push('foreign'); }
+      if (report.verdict === 'ok') { dev.online = true; dev.lastSeen = this.bus.now(); this.emit('devices'); }
+      return report;
+    }
+    // Kabel-Schleife: Ausgang direkt mit Eingang verbinden – prüft, ob das Interface große SysEx sauber durchreicht.
+    async loopbackTest(outId, inId, size = 4096) {
+      const data = Array.from({ length: size }, (_, i) => (i * 37 + 11) & 0x7f);
+      const msg = [0xf0, 0x7d, 0x30, 0x4d, 0x31, 0x7e, 0x7e, ...data, 0xf7];
+      const wait = this.bus.waitFor((port, b) => port === inId && b[0] === 0xf0 && b[1] === 0x7d, 4000);
+      const t0 = this.bus.now(); this.bus.send(outId, msg);
+      const got = await wait;
+      if (!got.length) return { ok: false, reason: 'nothing' };
+      const all = S.joinSysex(got.map(x => x.bytes));
+      const ok = all.length === msg.length && all.every((b, i) => b === msg[i]);
+      return { ok, reason: ok ? 'clean' : all.length < msg.length ? 'truncated' : 'changed', received: all.length, expected: msg.length, ms: Math.round(got[got.length - 1].ts - t0) };
+    }
+  }
+
+  O.Studio = Studio;
+  O.driver = driver;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+// 0MN1 – Oberfläche
+(function () {
+  const O = window.OMNI, S = O.sysex, t = O.t;
+  const bus = new O.MidiBus();
+  const studio = new O.Studio(bus);
+  const lib = new O.Library();
+  const ui = { sel: null, tab: 'edit', libFilter: 'device', q: '', log: [], logPaused: false, demo: false, scanResult: null, testResult: null, loopResult: null, capture: null, openBank: null, mod: null };
+
+  /* ---------- Helfer ---------- */
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v; else if (k === 'style') el.style.cssText = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (k === 'html') el.innerHTML = v; else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    return el;
+  }
+  const $ = s => document.querySelector(s);
+  const sel = () => studio.get(ui.sel);
+  const levelLabel = lv => ({ editor: t('lvEditor'), librarian: t('lvLibrarian'), native: t('lvNative') })[lv];
+  const chLabel = (dev, d) => d.channelLabel === 'UNIT' ? '#' + (dev.ch + 1) : d.channelLabel === 'DEV ID' ? 'ID ' + (dev.ch + 1) : 'CH ' + (dev.ch + 1);
+  function toast(msg) { const el = h('div', { class: 'toast' }, msg); document.body.append(el); setTimeout(() => el.classList.add('show'), 10); setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, 2600); }
+  function download(name, bytes) { const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })), download: name }); document.body.append(a); a.click(); a.remove(); }
+  const safe = s => (s || 'patch').replace(/[^\w\- .]+/g, '_').trim();
+
+  /* ---------- Kopfzeile ---------- */
+  function renderTop() {
+    const st = bus.status;
+    const midiBtn = h('button', { class: 'btn ' + (st === 'on' ? 'on' : 'primary'), onclick: enableMidi }, h('span', { class: 'lamp ' + (st === 'on' ? 'ok' : st === 'off' ? '' : 'err') }), st === 'on' ? t('midiOn') : st === 'denied' ? t('midiDenied') : st === 'unsupported' ? t('midiUnsupported') : t('enableMidi'));
+    $('#top').replaceChildren(
+      h('div', { class: 'logo' }, h('span', { class: 'ring', html: ringSvg() }), h('div', {}, h('div', { class: 'word' }, '0MN1'), h('small', {}, t('tagline')))),
+      midiBtn,
+      h('button', { class: 'btn', onclick: doScan }, '⌕ ', t('scan')),
+      h('button', { class: 'btn' + (ui.demo ? ' on' : ''), onclick: toggleDemo }, '◌ ', t('demo')),
+      h('div', { class: 'spacer' }),
+      h('div', { class: 'rate', id: 'rateMeter' }),
+      h('div', { class: 'lang' }, ['en', 'de'].map(l => h('button', { class: O.lang() === l ? 'on' : '', onclick: () => { O.setLang(l); renderAll(); } }, l.toUpperCase())))
+    );
+  }
+  function ringSvg() {
+    let ticks = ''; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 - Math.PI / 2; const r1 = 15, r2 = i % 4 === 0 ? 19.5 : 18; ticks += `<line x1="${22 + Math.cos(a) * r1}" y1="${22 + Math.sin(a) * r1}" x2="${22 + Math.cos(a) * r2}" y2="${22 + Math.sin(a) * r2}"/>`; }
+    return `<svg viewBox="0 0 44 44" width="40" height="40"><circle cx="22" cy="22" r="11" class="core"/><g class="ticks">${ticks}</g><circle cx="22" cy="22" r="3" class="dot"/></svg>`;
+  }
+  async function enableMidi() { if (bus.status === 'on') return; await bus.enable(); studio.relink(); renderAll(); if (bus.status === 'on' && !studio.devices.length) doScan(); }
+
+  /* ---------- Studio (links) ---------- */
+  function renderRack() {
+    const list = studio.devices.map(dev => {
+      const d = studio.driverOf(dev);
+      const outN = dev.out && bus.outputs.get(dev.out) ? bus.outputs.get(dev.out).name : (dev.outName ? dev.outName + ' ✕' : '—');
+      return h('div', { class: 'dev' + (dev.uid === ui.sel ? ' sel' : ''), onclick: () => { ui.sel = dev.uid; renderAll(); } },
+        h('div', { class: 'dev-top' }, h('span', { class: 'lamp ' + (dev.online ? 'ok' : '') , title: dev.online ? t('online') : t('offline') }), h('b', {}, dev.name), h('span', { class: 'lv lv-' + d.level }, levelLabel(d.level))),
+        h('div', { class: 'dev-sub' }, d.maker + ' · ' + chLabel(dev, d)),
+        h('div', { class: 'dev-port' }, '→ ' + outN),
+        studio.mods.some(m => m.uid === dev.uid) ? h('div', { class: 'dev-mod' }, '∿ ' + studio.mods.filter(m => m.uid === dev.uid).length + ' MOD') : null
+      );
+    });
+    $('#rack').replaceChildren(
+      h('div', { class: 'rack-head' }, h('span', {}, t('studio')), h('span', { class: 'count' }, studio.devices.length)),
+      h('div', { class: 'rack-list' }, list.length ? list : h('p', { class: 'muted pad' }, t('noDevices'))),
+      ui.demo ? h('div', { class: 'demo-note' }, t('demoOn')) : null,
+      h('button', { class: 'btn wide', onclick: () => deviceDialog() }, '+ ', t('addDevice'))
+    );
+  }
+
+  /* ---------- Hauptbereich ---------- */
+  function renderMain() {
+    const dev = sel();
+    if (!dev) { $('#main').replaceChildren(renderWelcome()); return; }
+    const d = studio.driverOf(dev);
+    const tabs = ['edit', 'library', 'test', 'monitor'];
+    const head = h('div', { class: 'main-head' },
+      h('div', { class: 'title' }, h('h1', {}, dev.name), h('span', { class: 'sub' }, d.maker + ' · ' + d.models.join(' / '))),
+      h('div', { class: 'tabs' }, tabs.map(k => h('button', { class: ui.tab === k ? 'on' : '', onclick: () => { ui.tab = k; renderMain(); } }, t(k)))),
+      h('button', { class: 'btn ghost small', onclick: () => deviceDialog(dev) }, '⚙ ', t('settings'))
+    );
+    let body;
+    if (ui.tab === 'edit') body = d.level === 'librarian' ? renderCapture(dev, d) : renderEditor(dev, d);
+    else if (ui.tab === 'library') body = renderLibrary(dev);
+    else if (ui.tab === 'test') body = renderTest(dev);
+    else body = renderMonitor();
+    $('#main').replaceChildren(head, h('div', { class: 'main-body' }, body));
+    drawEnvelopes();
+  }
+  function renderWelcome() {
+    const groups = {};
+    O.drivers.filter(d => d.id !== 'generic').forEach(d => (groups[d.maker] = groups[d.maker] || []).push(d));
+    return h('div', { class: 'welcome' },
+      h('div', { class: 'hero' }, h('div', { class: 'big', html: ringSvg() }), h('h1', {}, '0MN1'), h('p', {}, t('tagline'))),
+      ui.scanResult ? renderScanResult() : null,
+      h('div', { class: 'support' }, Object.entries(groups).map(([maker, ds]) => h('div', { class: 'card' }, h('h3', {}, maker), ds.map(d => h('div', { class: 'sup-row' }, h('span', {}, d.name), h('span', { class: 'lv lv-' + d.level }, levelLabel(d.level)))))))
+    );
+  }
+  function renderScanResult() {
+    const r = ui.scanResult;
+    if (!r.length) return h('div', { class: 'card note' }, t('nothingFound'));
+    return h('div', { class: 'card' }, h('h3', {}, t('found') + ' · ' + r.length),
+      r.map(f => h('div', { class: 'sup-row' }, h('span', {}, f.label), h('span', { class: 'muted' }, f.inName))),
+      h('button', { class: 'btn primary', onclick: () => { r.forEach(f => { if (!studio.devices.some(d => d.in === f.in && d.driver === f.driver && d.ch === (f.unit != null ? f.unit : f.ch))) { const dev = studio.add({ driver: f.driver, out: f.out, in: f.in, ch: f.unit != null ? f.unit : (f.ch || 0), name: f.driver === 'native' ? f.label : undefined }); dev.online = true; if (f.driver === 'native') studio.request(dev, 'hello'); else if (studio.driverOf(dev).editor) studio.request(dev, 'voice'); } }); ui.scanResult = null; if (studio.devices.length) ui.sel = studio.devices[0].uid; renderAll(); } }, t('addFound')));
+  }
+
+  /* ---------- Editor ---------- */
+  function paramRow(dev, p) {
+    const v = dev.edit[p.index]; const span = p.max - p.min || 1;
+    const mod = studio.mods.find(m => m.uid === dev.uid && m.index === p.index);
+    const live = mod && mod.live != null ? mod.live : v;
+    const row = h('div', { class: 'prm' + (mod ? ' modded' : ''), 'data-i': p.index, title: t('modHint') },
+      h('span', { class: 'pl' }, p.name),
+      h('span', { class: 'bar' }, h('i', { style: `width:${(v - p.min) / span * 100}%` }), mod ? h('em', { style: `left:${(live - p.min) / span * 100}%` }) : null),
+      h('span', { class: 'pv' }, p.fmt ? p.fmt(v) : String(v))
+    );
+    let startX = 0, startV = 0, dragging = false;
+    row.addEventListener('pointerdown', e => { if (e.button !== 0) return; dragging = true; startX = e.clientX; startV = dev.edit[p.index]; row.setPointerCapture(e.pointerId); const bar = row.querySelector('.bar').getBoundingClientRect(); if (e.target.closest('.bar')) { const nv = Math.round(p.min + (e.clientX - bar.left) / bar.width * span); setV(nv); startV = nv; } });
+    row.addEventListener('pointermove', e => { if (!dragging) return; const bar = row.querySelector('.bar').getBoundingClientRect(); setV(Math.round(startV + (e.clientX - startX) / bar.width * span * (e.shiftKey ? 0.2 : 1))); });
+    row.addEventListener('pointerup', () => { dragging = false; });
+    row.addEventListener('wheel', e => { e.preventDefault(); setV(dev.edit[p.index] + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+    row.addEventListener('dblclick', () => { const x = prompt(p.name, dev.edit[p.index]); if (x != null && !isNaN(+x)) setV(+x); });
+    row.addEventListener('contextmenu', e => { e.preventDefault(); openMod(dev, p, e.clientX, e.clientY); });
+    function setV(nv) {
+      nv = Math.max(p.min, Math.min(p.max, nv)); if (nv === dev.edit[p.index]) return;
+      const m = studio.mods.find(m => m.uid === dev.uid && m.index === p.index);
+      if (m) { m.base = nv; dev.edit[p.index] = nv; } else studio.setParam(dev, p.index, nv);
+      updateRow(row, dev, p); drawEnvelopes();
+    }
+    return row;
+  }
+  function updateRow(row, dev, p) {
+    const v = dev.edit[p.index]; const span = p.max - p.min || 1;
+    row.querySelector('.bar i').style.width = (v - p.min) / span * 100 + '%';
+    row.querySelector('.pv').textContent = p.fmt ? p.fmt(v) : String(v);
+    const m = studio.mods.find(m => m.uid === dev.uid && m.index === p.index); const em = row.querySelector('.bar em');
+    if (m && em && m.live != null) em.style.left = (m.live - p.min) / span * 100 + '%';
+  }
+  function renderEditor(dev, d) {
+    const native = d.level === 'native';
+    if (native && !dev.params) { studio.request(dev, 'hello'); return h('div', { class: 'card note' }, t('nativeWaiting')); }
+    const params = dev.params;
+    const groups = []; const by = {};
+    for (const p of params) { if (!by[p.group]) { by[p.group] = []; groups.push(p.group); } by[p.group].push(p); }
+    const nameAt = d.editor && d.editor.nameAt;
+    const nameInput = nameAt ? h('input', { class: 'pname', value: S.asciiName(dev.edit, nameAt[0], nameAt[1]), maxlength: nameAt[1], spellcheck: 'false', oninput: e => { S.writeName(dev.edit, nameAt[0], nameAt[1], e.target.value.toUpperCase()); } }) : h('div', { class: 'pname ro' }, dev.info && dev.info.fw ? dev.info.fw + ' ' + (dev.info.ver || '') : dev.name);
+    const tools = h('div', { class: 'toolbar' },
+      h('div', { class: 'lcd' }, h('small', {}, t('patchName')), nameInput),
+      h('button', { class: 'btn', onclick: () => studio.request(dev, native ? 'state' : 'voice') }, '⇣ ', t('getVoice')),
+      h('button', { class: 'btn primary', onclick: () => { studio.sendVoice(dev); toast(t('sendVoice') + ' → ' + dev.name); } }, '⇡ ', t('sendVoice')),
+      !native && d.requests && d.requests.bank ? h('button', { class: 'btn', onclick: () => captureFlow(dev, 'bank') }, '⇣ ', t('getBank')) : null,
+      !native ? h('button', { class: 'btn ghost', onclick: () => { dev.edit = d.editor.init(); studio.sendVoice(dev); renderMain(); } }, t('init')) : null,
+      h('button', { class: 'btn ghost', onclick: () => variation(dev) }, '✳ ', t('random')),
+      h('button', { class: 'btn ghost', onclick: () => storeVoice(dev, d) }, '★ ', t('store'))
+    );
+    const notes = h('div', { class: 'notes' }, native ? h('span', {}, t('nativeHint')) : d.note ? h('span', {}, d.note) : null, h('span', { class: 'muted' }, ' · ' + t('modHint')));
+    const opGroups = groups.filter(g => /^OP\d/.test(g)); const other = groups.filter(g => !/^OP\d/.test(g));
+    const algo = params.find(p => p.name === 'ALGORITHM');
+    const ops = opGroups.length ? h('div', { class: 'ops ops-' + opGroups.length }, opGroups.map(gname => {
+      const opNo = +gname.slice(2);
+      return h('div', { class: 'card op' }, h('div', { class: 'op-head' }, h('b', {}, gname), h('canvas', { class: 'env', width: 220, height: 54, 'data-op': opNo, 'data-uid': dev.uid })), by[gname].map(p => paramRow(dev, p)));
+    })) : null;
+    const rest = h('div', { class: 'groups' }, other.map(gname => h('div', { class: 'card grp' }, h('h3', {}, gname, gname === 'VOICE' && algo ? h('span', { class: 'algo' }, 'ALG ' + (dev.edit[algo.index] + 1)) : null), by[gname].map(p => paramRow(dev, p)))));
+    return h('div', { class: 'editor' }, tools, notes, ops, rest);
+  }
+  function variation(dev) {
+    // Sanfte Variation: nur „sichere“ Parameter leicht bewegen (keine Algorithmen, Modi, Namen).
+    const risky = /ALGORITHM|MODE|SYNC|WAVE|FIX|CURVE|POLY|PORTA|SUSTAIN|CHORUS|TRANSPOSE/;
+    for (const p of dev.params) { if (risky.test(p.name)) continue; const span = p.max - p.min; const nv = Math.round(Math.max(p.min, Math.min(p.max, dev.edit[p.index] + (Math.random() - 0.5) * span * 0.12))); dev.edit[p.index] = nv; }
+    studio.sendVoice(dev); renderMain();
+  }
+  function storeVoice(dev, d) {
+    let bytes, name;
+    if (d.level === 'native') { name = (dev.info && dev.info.fw || 'FM-1') + ' ' + new Date().toLocaleTimeString(); bytes = O.native.msg.presetData(dev.ch, name, Array.from(dev.edit), O.native.CMD.LOAD); }
+    else { name = S.asciiName(dev.edit, d.editor.nameAt[0], d.editor.nameAt[1]); bytes = d.editor.voiceMessage(dev.edit, dev.ch); }
+    lib.put({ driver: d.id, device: dev.name, kind: 'voice', name, bytes, patches: [{ name }], tags: O.autoTags([name]) });
+    toast(t('saved') + ': ' + name);
+  }
+  function drawEnvelopes() {
+    document.querySelectorAll('canvas.env').forEach(cv => {
+      const dev = studio.get(cv.dataset.uid); if (!dev) return; const d = studio.driverOf(dev); const ed = d.editor; if (!ed) return;
+      const op = +cv.dataset.op; const base = (ed.opCount - op) * ed.opStride; const c = dev.edit; const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height; ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = '#2a2218'; ctx.lineWidth = 1; for (let x = 0; x < W; x += 22) { ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, H); ctx.stroke(); }
+      let pts;
+      if (ed.opCount === 6) {
+        const R = [0, 1, 2, 3].map(i => c[base + i]), L = [4, 5, 6, 7].map(i => c[base + i]); const tm = r => (100 - r) / 100 * 0.24 + 0.02;
+        let x = 0; pts = [[0, L[3]]]; for (let i = 0; i < 3; i++) { x += tm(R[i]); pts.push([x, L[i]]); } x += 0.18; pts.push([x, L[2]]); x += tm(R[3]); pts.push([x, L[3]]);
+        const mx = pts[pts.length - 1][0] || 1; pts = pts.map(([x, y]) => [x / mx, y / 99]);
+      } else {
+        const AR = c[base], D1R = c[base + 1], D2R = c[base + 2], RR = c[base + 3], D1L = c[base + 4]; const tm = (r, m) => (m - r) / m * 0.25 + 0.02;
+        let x = 0; pts = [[0, 0]]; x += tm(AR, 31); pts.push([x, 1]); x += tm(D1R, 31); pts.push([x, D1L / 15]); x += 0.22; pts.push([x, D2R ? (D1L / 15) * (1 - D2R / 40) : D1L / 15]); x += tm(RR, 15); pts.push([x, 0]);
+        const mx = x; pts = pts.map(([x, y]) => [x / mx, y]);
+      }
+      const lvl = ed.opCount === 6 ? c[base + 16] / 99 : c[base + 10] / 99;
+      ctx.shadowColor = '#ffb000'; ctx.shadowBlur = 8; ctx.strokeStyle = `rgba(255,176,0,${0.35 + 0.65 * lvl})`; ctx.lineWidth = 2;
+      ctx.beginPath(); pts.forEach(([x, y], i) => { const px = 4 + x * (W - 8), py = H - 4 - y * (H - 8); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,176,0,0.07)'; ctx.lineTo(W - 4, H - 4); ctx.lineTo(4, H - 4); ctx.fill();
+    });
+  }
+
+  /* ---------- Modulation ---------- */
+  function openMod(dev, p, x, y) {
+    closeMod();
+    const m = studio.mods.find(m => m.uid === dev.uid && m.index === p.index);
+    const st = m ? { shape: m.shape, rate: m.rate, depth: m.depth } : { shape: 'sine', rate: 0.4, depth: 0.2 };
+    const apply = () => { const mm = studio.modulate(dev.uid, p.index, st); mm.base = m ? m.base : dev.edit[p.index]; renderRack(); markMods(); };
+    const pop = h('div', { class: 'pop', style: `left:${Math.min(x, innerWidth - 270)}px;top:${Math.min(y, innerHeight - 260)}px` },
+      h('h4', {}, '∿ ', t('modTitle')), h('div', { class: 'muted small' }, dev.name + ' · ' + p.group + ' ' + p.name),
+      h('label', {}, t('shape'), h('div', { class: 'shapes' }, ['sine', 'triangle', 'square', 'saw', 'random', 'drift'].map(s => h('button', { class: st.shape === s ? 'on' : '', onclick: e => { st.shape = s; e.target.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); apply(); } }, s)))),
+      h('label', {}, t('rate'), h('input', { type: 'range', min: 0, max: 100, value: Math.round(Math.log(st.rate / 0.02) / Math.log(400) * 100), oninput: e => { st.rate = +(0.02 * Math.pow(400, e.target.value / 100)).toFixed(3); e.target.nextSibling.textContent = st.rate.toFixed(2) + ' Hz'; apply(); } }), h('span', { class: 'val' }, st.rate.toFixed(2) + ' Hz')),
+      h('label', {}, t('depth'), h('input', { type: 'range', min: 0, max: 100, value: st.depth * 100, oninput: e => { st.depth = e.target.value / 100; e.target.nextSibling.textContent = e.target.value + ' %'; apply(); } }), h('span', { class: 'val' }, Math.round(st.depth * 100) + ' %')),
+      h('div', { class: 'row' }, m || true ? h('button', { class: 'btn small danger', onclick: () => { studio.unmodulate(dev.uid, p.index); closeMod(); renderAll(); } }, t('removeMod')) : null, h('button', { class: 'btn small', onclick: closeMod }, 'OK'))
+    );
+    document.body.append(pop); ui.mod = pop; if (!m) apply();
+    setTimeout(() => document.addEventListener('pointerdown', outside), 0);
+    function outside(e) { if (!pop.contains(e.target)) { closeMod(); document.removeEventListener('pointerdown', outside); } }
+  }
+  function closeMod() { if (ui.mod) { ui.mod.remove(); ui.mod = null; } }
+  function markMods() { const dev = sel(); if (!dev || ui.tab !== 'edit') return; document.querySelectorAll('.prm').forEach(row => { const i = +row.dataset.i; const p = dev.params && dev.params.find(p => p.index === i); if (!p) return; const m = studio.mods.find(m => m.uid === dev.uid && m.index === i); row.classList.toggle('modded', !!m); if (m && !row.querySelector('.bar em')) row.querySelector('.bar').append(h('em', {})); if (!m) { const em = row.querySelector('.bar em'); if (em) em.remove(); } updateRow(row, dev, p); }); }
+
+  /* ---------- Librarian-Geräte: Dump empfangen ---------- */
+  async function captureFlow(dev, what) {
+    ui.capture = { uid: dev.uid, active: true, count: 0, bytes: 0 }; if (ui.tab === 'edit' && studio.driverOf(dev).level === 'librarian') renderMain();
+    const p = studio.startCapture(dev.uid);
+    if (what) studio.request(dev, what);
+    const res = await p; ui.capture = null;
+    if (!res) { renderMain(); return; }
+    const name = res.patches.length === 1 ? res.patches[0].name : dev.name + ' ' + (res.kind === 'bank' ? 'BANK' : 'DUMP') + ' ' + new Date().toLocaleString();
+    const item = lib.put({ driver: res.driver, device: res.device, kind: res.kind, name, bytes: res.bytes, patches: res.patches.map(x => ({ name: x.name })), tags: O.autoTags(res.patches.map(x => x.name)), bad: res.bad, count: res.msgs.length });
+    ui.lastCapture = item; toast(t('saved') + ': ' + name + (res.bad ? ' ⚠ ' + res.bad + ' ' + t('checksumBad') : ''));
+    renderAll();
+  }
+  function renderCapture(dev, d) {
+    const cap = ui.capture && ui.capture.uid === dev.uid ? ui.capture : null;
+    const last = ui.lastCapture && ui.lastCapture.driver === d.id ? ui.lastCapture : null;
+    return h('div', { class: 'capture' },
+      h('div', { class: 'card big-card' },
+        h('div', { class: 'cap-lcd' + (cap ? ' live' : '') }, cap ? h('div', {}, h('b', {}, t('receiving')), h('div', { class: 'cap-count' }, cap.count + ' ' + t('messages') + ' · ' + cap.bytes + ' ' + t('bytes'))) : h('b', {}, t('ready'))),
+        h('div', { class: 'row' },
+          cap ? h('button', { class: 'btn danger', onclick: () => studio.stopCapture(dev.uid) }, t('stop')) : h('button', { class: 'btn primary', onclick: () => captureFlow(dev) }, '⇣ ', t('receive')),
+          !cap && d.requests ? Object.keys(d.requests).map(k => h('button', { class: 'btn', onclick: () => captureFlow(dev, k) }, t('request') + ': ' + k.toUpperCase())) : null),
+        last ? h('div', { class: 'cap-res' }, '✓ ' + t('captured') + ': ', h('b', {}, last.name), ' · ' + last.count + ' ' + t('messages') + ' · ' + last.bytes.length + ' ' + t('bytes'), last.bad ? h('span', { class: 'warn' }, ' · ⚠ ' + last.bad + ' ' + t('checksumBad')) : null) : null
+      ),
+      h('div', { class: 'card' }, h('h3', {}, t('howTo')), h('p', {}, d.manualDump), d.note ? h('p', { class: 'muted' }, d.note) : null, d.verified === false ? h('p', { class: 'warn small' }, '⚠ ' + t('unverified')) : null)
+    );
+  }
+
+  /* ---------- Bibliothek ---------- */
+  function renderLibrary(dev) {
+    const d = studio.driverOf(dev);
+    const items = lib.search(ui.q, ui.libFilter === 'device' ? d.id : null);
+    const fileIn = h('input', { type: 'file', accept: '.syx,.mid,application/octet-stream', multiple: true, style: 'display:none', onchange: e => importFiles(e.target.files, dev) });
+    const rows = items.map(it => {
+      const open = ui.openBank === it.id;
+      return h('div', { class: 'lib-item' + (open ? ' open' : '') },
+        h('div', { class: 'lib-row' },
+          h('span', { class: 'kind k-' + it.kind }, it.kind),
+          h('b', { class: 'lib-name', onclick: () => { ui.openBank = open ? null : it.id; renderMain(); } }, it.name, it.patches && it.patches.length > 1 ? h('span', { class: 'muted' }, ' · ' + it.patches.length + ' ' + t('patches') + (open ? ' ▴' : ' ▾')) : null),
+          h('span', { class: 'tags' }, (it.tags || []).map(x => h('i', {}, x))),
+          h('span', { class: 'muted small' }, it.device),
+          h('span', { class: 'acts' },
+            h('button', { class: 'btn small primary', title: t('send'), onclick: () => { studio.sendTo(dev, it.bytes); toast(t('send') + ' → ' + dev.name); } }, '▶'),
+            h('button', { class: 'btn small', title: t('export'), onclick: () => download(safe(it.name) + '.syx', it.bytes) }, '⤓'),
+            h('button', { class: 'btn small danger', title: t('del'), onclick: () => { if (confirm(t('del') + ': ' + it.name + '?')) lib.remove(it.id); } }, '✕'))
+        ),
+        open && it.patches && it.patches.length > 1 ? h('div', { class: 'patch-grid' }, it.patches.map((p, i) => h('button', { class: 'patch', title: t('audition'), onclick: () => auditionFromBank(dev, it, i) }, h('small', {}, String(i + 1).padStart(2, '0')), p.name))) : null
+      );
+    });
+    const drop = h('div', { class: 'lib' },
+      h('div', { class: 'lib-tools' },
+        h('input', { class: 'search', placeholder: t('search'), value: ui.q, oninput: e => { ui.q = e.target.value; const pos = e.target.selectionStart; renderMain(); const s = document.querySelector('.search'); s.focus(); s.setSelectionRange(pos, pos); } }),
+        h('div', { class: 'seg' }, ['device', 'all'].map(k => h('button', { class: ui.libFilter === k ? 'on' : '', onclick: () => { ui.libFilter = k; renderMain(); } }, k === 'device' ? t('thisDevice') : t('allDevices')))),
+        h('button', { class: 'btn', onclick: () => fileIn.click() }, '⤒ ', t('importSyx')), fileIn),
+      rows.length ? h('div', { class: 'lib-list' }, rows) : h('div', { class: 'card note' }, t('empty')),
+      h('div', { class: 'dropzone' }, t('dropHere'))
+    );
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); importFiles(e.dataTransfer.files, dev); });
+    return drop;
+  }
+  function auditionFromBank(dev, it, i) {
+    const d = O.driver(it.driver);
+    const { msgs } = S.splitSysex(it.bytes);
+    for (const m of msgs) {
+      const r = d.classify(m); if (!r || !r.patches || !r.patches[i]) continue;
+      const p = r.patches[i];
+      if (p.data && d.editor && studio.driverOf(dev).id === d.id) { studio.sendVoice(dev, p.data); toast(t('audition') + ': ' + p.name); return; }
+    }
+    toast(t('send') + ' → ' + dev.name); studio.sendTo(dev, it.bytes);
+  }
+  async function importFiles(files, dev) {
+    for (const f of files) {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const { msgs, problems } = S.splitSysex(bytes);
+      if (!msgs.length) { toast('✕ ' + f.name); continue; }
+      // Treiber erraten: erst das gewählte Gerät, dann alle anderen
+      const cands = [studio.driverOf(dev), ...O.drivers.filter(d => d.id !== 'generic' && d.id !== studio.driverOf(dev).id)];
+      let drv = O.driver('generic'), patches = [], kind = 'dump', bad = 0;
+      for (const c of cands) { const rs = msgs.map(m => c.classify(m)); if (c.id !== 'generic' && rs.some(Boolean) && rs.filter(Boolean).length >= msgs.length / 2) { drv = c; rs.forEach(r => { if (!r) return; if (r.patches) patches.push(...r.patches); if (r.kind === 'bank') kind = 'bank'; else if (r.kind === 'voice' && kind !== 'bank') kind = 'voice'; if (r.ok === false) bad++; }); break; } }
+      const name = patches.length === 1 ? patches[0].name : f.name.replace(/\.(syx|mid)$/i, '');
+      lib.put({ driver: drv.id, device: drv.name, kind, name, bytes: S.joinSysex(msgs), patches: patches.map(p => ({ name: p.name })), tags: O.autoTags([name, ...patches.map(p => p.name)]), bad, count: msgs.length });
+      toast('⤒ ' + name + (bad || problems.length ? ' ⚠' : ''));
+    }
+    renderMain();
+  }
+
+  /* ---------- Test ---------- */
+  function renderTest(dev) {
+    const r = ui.testResult && ui.testResult.uid === dev.uid ? ui.testResult : null;
+    const outs = [...bus.outputs.values()], ins = [...bus.inputs.values()];
+    const lo = ui.loop || (ui.loop = { out: dev.out, in: dev.in });
+    return h('div', { class: 'test' },
+      h('div', { class: 'card big-card' }, h('h3', {}, t('sysexTest') + ' · ' + dev.name),
+        h('button', { class: 'btn primary', onclick: async e => { e.target.disabled = true; const rep = await studio.sysexTest(dev.uid); ui.testResult = Object.assign(rep, { uid: dev.uid }); renderAll(); } }, '◎ ', t('runTest')),
+        r ? h('div', { class: 'verdict v-' + r.verdict }, h('b', {}, t('v_' + r.verdict)), r.rtt != null ? h('span', { class: 'muted' }, ' · ' + t('rtt') + ' ' + r.rtt + ' ms') : null, h('ul', {}, r.hints.map(k => h('li', {}, t('h_' + k))))) : null),
+      h('div', { class: 'card' }, h('h3', {}, t('loopback')), h('p', { class: 'muted' }, t('loopbackHint')),
+        h('div', { class: 'row' },
+          h('label', { class: 'field' }, t('out'), h('select', { onchange: e => (lo.out = e.target.value) }, outs.map(o => h('option', { value: o.id, selected: o.id === lo.out }, o.name)))),
+          h('label', { class: 'field' }, t('in'), h('select', { onchange: e => (lo.in = e.target.value) }, ins.map(o => h('option', { value: o.id, selected: o.id === lo.in }, o.name)))),
+          h('button', { class: 'btn', onclick: async () => { ui.loopResult = await studio.loopbackTest(lo.out, lo.in); renderMain(); } }, '⟲ ', t('loopback'))),
+        ui.loopResult ? h('div', { class: 'verdict v-' + (ui.loopResult.ok ? 'ok' : 'corrupt') }, t('lb_' + ui.loopResult.reason), ui.loopResult.received ? h('span', { class: 'muted' }, ` · ${ui.loopResult.received}/${ui.loopResult.expected} ${t('bytes')} · ${ui.loopResult.ms} ms`) : null) : null)
+    );
+  }
+
+  /* ---------- Monitor ---------- */
+  function renderMonitor() {
+    return h('div', { class: 'monitor' },
+      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => { ui.log = []; renderMain(); } }, t('clearLog')), h('button', { class: 'btn small', onclick: () => { ui.logPaused = !ui.logPaused; renderMain(); } }, ui.logPaused ? t('resume') : t('pause'))),
+      h('div', { class: 'log', id: 'log' }, ui.log.slice(-300).map(logLine))
+    );
+  }
+  function logLine(e) {
+    const b = e.bytes; const short = b.length > 48 ? S.hex(b.slice(0, 40)) + ' … ' + S.hex(b.slice(-4)) : S.hex(b);
+    return h('div', { class: 'l ' + e.dir }, h('span', { class: 'ts' }, e.time), h('span', { class: 'dir' }, e.dir === 'in' ? '◂ IN ' : '▸ OUT'), h('span', { class: 'port' }, e.port), h('span', { class: 'len' }, b.length + 'B'), h('code', {}, short));
+  }
+  function addLog(dir, portId, bytes) {
+    if (ui.logPaused || bytes[0] === 0xf8 || bytes[0] === 0xfe) return;
+    const p = dir === 'in' ? bus.inputs.get(portId) : bus.outputs.get(portId);
+    const e = { dir, port: p ? p.name : portId, bytes, time: new Date().toLocaleTimeString() };
+    ui.log.push(e); if (ui.log.length > 1000) ui.log.splice(0, 300);
+    if (ui.tab === 'monitor') { const l = document.getElementById('log'); if (l) { l.append(logLine(e)); l.scrollTop = l.scrollHeight; } }
+  }
+
+  /* ---------- Gerät hinzufügen / Einstellungen ---------- */
+  function deviceDialog(dev) {
+    const isNew = !dev;
+    const st = dev ? { driver: dev.driver, name: dev.name, out: dev.out, in: dev.in, ch: dev.ch } : { driver: 'dx7', name: '', out: null, in: null, ch: 0 };
+    const outs = [...bus.outputs.values()], ins = [...bus.inputs.values()];
+    const groups = {}; O.drivers.forEach(d => (groups[d.maker] = groups[d.maker] || []).push(d));
+    const chSel = h('select', { onchange: e => (st.ch = +e.target.value) });
+    const fillCh = () => { const d = O.driver(st.driver); chSel.replaceChildren(...Array.from({ length: d.channelLabel === 'DEV ID' ? 32 : 16 }, (_, i) => h('option', { value: i, selected: i === st.ch }, (d.channelLabel === 'UNIT' ? '#' : d.channelLabel === 'DEV ID' ? 'ID ' : 'CH ') + (i + 1)))); };
+    fillCh();
+    const inSel = h('select', { onchange: e => (st.in = e.target.value || null) }, h('option', { value: '' }, t('none')), ins.map(o => h('option', { value: o.id, selected: o.id === st.in }, o.name)));
+    const dlg = h('div', { class: 'modal' }, h('div', { class: 'dialog' },
+      h('h2', {}, isNew ? t('addDevice') : t('settings')),
+      h('label', { class: 'field col' }, t('type'), h('select', { onchange: e => { st.driver = e.target.value; const d = O.driver(st.driver); if (d.defaultChannel != null) st.ch = d.defaultChannel; fillCh(); } }, Object.entries(groups).map(([mk, ds]) => h('optgroup', { label: mk }, ds.map(d => h('option', { value: d.id, selected: d.id === st.driver }, d.name + ' — ' + levelLabel(d.level))))))),
+      h('label', { class: 'field col' }, t('name'), h('input', { value: st.name, placeholder: O.driver(st.driver).name, oninput: e => (st.name = e.target.value) })),
+      h('label', { class: 'field col' }, t('out'), h('select', { onchange: e => { st.out = e.target.value || null; const m = bus.matchingInput(st.out); if (m) { st.in = m; inSel.value = m; } } }, h('option', { value: '' }, t('none')), outs.map(o => h('option', { value: o.id, selected: o.id === st.out }, o.name)))),
+      h('label', { class: 'field col' }, t('in'), inSel),
+      h('label', { class: 'field col' }, t('channel'), chSel),
+      h('div', { class: 'row end' },
+        !isNew ? h('button', { class: 'btn danger', onclick: () => { studio.remove(dev.uid); ui.sel = studio.devices[0] ? studio.devices[0].uid : null; dlg.remove(); renderAll(); } }, t('remove')) : null,
+        h('div', { class: 'spacer' }),
+        h('button', { class: 'btn ghost', onclick: () => dlg.remove() }, t('cancel')),
+        h('button', { class: 'btn primary', onclick: () => {
+          if (isNew) { const nd = studio.add(st); if (!st.name) nd.name = O.driver(st.driver).name; ui.sel = nd.uid; if (nd.driver === 'native') studio.request(nd, 'hello'); }
+          else { const changedDriver = dev.driver !== st.driver; studio.update(dev.uid, { driver: st.driver, name: st.name || O.driver(st.driver).name, out: st.out, in: st.in, ch: st.ch }); if (changedDriver) { const d = O.driver(st.driver); dev.edit = d.editor ? d.editor.init() : null; dev.params = d.editor ? d.editor.params : null; } }
+          studio.save(); dlg.remove(); renderAll();
+        } }, isNew ? t('add') : t('save')))
+    ));
+    dlg.addEventListener('pointerdown', e => { if (e.target === dlg) dlg.remove(); });
+    document.body.append(dlg);
+  }
+
+  /* ---------- Aktionen ---------- */
+  async function doScan() {
+    if (bus.status !== 'on' && !ui.demo) { await bus.enable(); if (bus.status !== 'on') { renderAll(); return; } }
+    document.body.classList.add('scanning'); toast(t('scan') + ' …');
+    ui.scanResult = await studio.scan(); document.body.classList.remove('scanning');
+    ui.sel = null; renderAll();
+  }
+  async function toggleDemo() {
+    ui.demo = !ui.demo;
+    if (ui.demo) {
+      bus.addVirtual(O.virtual.virtualDX7(0));
+      ['GARGOYLE', 'OFFWORLD', 'COLLAPSE', 'BA-55'].forEach((fw, u) => bus.addVirtual(O.virtual.virtualFM1(u, fw)));
+      await doScan();
+      const r = ui.scanResult || [];
+      r.forEach(f => { const dev = studio.add({ driver: f.driver, out: f.out, in: f.in, ch: f.unit != null ? f.unit : (f.ch || 0), name: f.driver === 'native' ? f.label : undefined }); dev.demo = true; dev.online = true; if (f.driver === 'native') studio.request(dev, 'hello'); else studio.request(dev, 'voice'); });
+      ui.scanResult = null; const first = studio.devices.find(d => d.demo); ui.sel = first ? first.uid : null;
+      const want = new URLSearchParams(location.search); const wd = studio.devices.find(d => d.demo && d.driver === want.get('dev')); if (wd) ui.sel = wd.uid; if (want.get('tab')) ui.tab = want.get('tab');
+    } else {
+      studio.devices.filter(d => d.demo).forEach(d => studio.remove(d.uid)); bus.removeVirtual(); ui.sel = studio.devices[0] ? studio.devices[0].uid : null;
+    }
+    renderAll();
+  }
+
+  /* ---------- Laufzeit ---------- */
+  function renderAll() { renderTop(); renderRack(); renderMain(); document.documentElement.lang = O.lang(); }
+  const origSave = studio.save.bind(studio);
+  studio.save = function () { const all = this.devices; this.devices = all.filter(d => !d.demo); origSave(); this.devices = all; };
+  studio.on((type, data) => {
+    if (type === 'devices') { renderRack(); if (ui.tab === 'edit') { const dev = sel(); if (dev && studio.driverOf(dev).level === 'native' && !$('.prm')) renderMain(); } }
+    if (type === 'edit' && data.uid === ui.sel && ui.tab === 'edit') renderMain();
+    if (type === 'param' && data.uid === ui.sel) markMods();
+    if (type === 'capture' && ui.capture && data.uid === ui.capture.uid && !data.done) { Object.assign(ui.capture, data); const el = $('.cap-count'); if (el) el.textContent = data.count + ' ' + t('messages') + ' · ' + data.bytes + ' ' + t('bytes'); }
+    if (type === 'modtick') markMods();
+  });
+  bus.on((port, bytes) => addLog('in', port, bytes));
+  bus.onOut((port, bytes) => addLog('out', port, bytes));
+  bus.onPorts(() => { studio.relink(); renderTop(); renderRack(); });
+  lib.on(() => { if (ui.tab === 'library') renderMain(); });
+  setInterval(() => {
+    const el = $('#rateMeter'); if (!el) return; let pend = 0; for (const p of bus.outputs.values()) pend += p.queue.length;
+    el.textContent = 'TX ' + [...bus.outputs.values()].reduce((a, p) => a + p.sentBytes, 0) + 'B' + (pend ? ' · Q ' + pend : '');
+  }, 500);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMod(); document.querySelectorAll('.modal').forEach(m => m.remove()); } });
+
+  studio.load();
+  if (studio.devices.length) ui.sel = studio.devices[0].uid;
+  lib.open().then(() => renderAll());
+  renderAll();
+  // MIDI direkt starten, wenn der Browser es schon erlaubt hat
+  if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'midi', sysex: true }).then(p => { if (p.state === 'granted') enableMidi(); }).catch(() => {});
+  if (/[?&]demo\b/.test(location.search)) toggleDemo();
+  window.OMNI_APP = { studio, bus, lib, ui, renderAll };
+})();
+
+</script>
+</body>
+</html>

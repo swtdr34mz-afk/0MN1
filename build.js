@@ -1,0 +1,14 @@
+// Baut src/ zu einer einzigen Datei index.html (für GitHub Pages und zum Teilen).
+// Aufruf: node build.js
+const fs = require('fs');
+const path = require('path');
+const src = f => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
+const version = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version;
+
+let html = src('index.template.html');
+html = html.replace('<!--STYLE-->', () => `<style>\n${src('style.css')}\n</style>`);
+const files = ['sysex.js', 'i18n.js', 'dev-yamaha-fm.js', 'native.js', 'dev-others.js', 'virtual.js', 'midi.js', 'library.js', 'core.js', 'app.js'];
+const scripts = `<script>window.OMNI = { version: ${JSON.stringify(version)} };</script>\n` + files.map(f => `<script>\n${src(f)}\n</script>`).join('\n');
+html = html.replace('<!--SCRIPTS-->', () => scripts);
+fs.writeFileSync(path.join(__dirname, 'index.html'), html);
+console.log('index.html gebaut (v' + version + '):', (html.length / 1024).toFixed(0), 'KB');

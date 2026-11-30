@@ -1,0 +1,11 @@
+{
+  "name": "0mn1",
+  "version": "0.1.0",
+  "description": "0MN1 – universal synth editor & librarian in the browser (SWTD AUDIO)",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/core.test.js"
+  },
+  "license": "UNLICENSED"
+}
