@@ -1,7 +1,7 @@
 // 0MN1 – Tests: node test/core.test.js
 const assert = require('assert');
 const path = require('path');
-['sysex.js', 'dev-yamaha-fm.js', 'native.js', 'dev-others.js', 'virtual.js', 'midi.js', 'library.js', 'core.js'].forEach(f => require(path.join(__dirname, '..', 'src', f)));
+['sysex.js', 'dev-yamaha-fm.js', 'native.js', 'dev-others.js', 'dev-swtd.js', 'virtual.js', 'midi.js', 'library.js', 'core.js'].forEach(f => require(path.join(__dirname, '..', 'src', f)));
 const O = globalThis.OMNI, S = O.sysex, Y = O.yamahaFm;
 let n = 0; const ok = (name, fn) => Promise.resolve(fn()).then(() => { n++; console.log('  ✓', name); });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -30,6 +30,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await ok('Roland DT1 mit falscher Prüfsumme fällt auf', () => {
     const body = [0x03, 0, 0, 0, 65, 66, 67]; const good = [0xf0, 0x41, 0x10, 0x6a, 0x12, ...body, S.rolandChecksum(body), 0xf7];
     assert.ok(O.driver('jv2080').classify(Uint8Array.from(good)).ok); good[9] = 0; assert.strictEqual(O.driver('jv2080').classify(Uint8Array.from(good)).ok, false);
+  });
+
+  await ok('Take 5 aus der gemeinsamen Beschreibung: Anfrage, Dump erkannt, Name gelesen', () => {
+    const d = O.driver('sequential-take-5'); assert.strictEqual(d.name, 'Take 5');
+    assert.deepStrictEqual(d.requests.edit(), [0xf0, 0x01, 0x35, 0x06, 0xf7]);
+    assert.deepStrictEqual(d.requestProgram(2, 5, 1), [0xf0, 0x01, 0x35, 0x05, 2, 6, 0xf7]);
+    const raw = Array.from({ length: 4106 }, (_, i) => (i * 37) & 0xff); 'Golden Hour'.split('').forEach((c, i) => { raw[195 + i] = c.charCodeAt(0); }); for (let i = 11; i < 20; i++) raw[195 + i] = 32;
+    const pk = O.swtdSynth.packMsbit7(raw); assert.deepStrictEqual(O.swtdSynth.unpackMsbit7(pk), raw);
+    const r = d.classify(Uint8Array.from([0xf0, 0x01, 0x35, 0x02, 3, 7, ...pk, 0xf7])); assert.ok(r && r.ok); assert.strictEqual(r.patches[0].name, 'Golden Hour'); assert.ok(r.label.includes('B4 P8'));
+    assert.strictEqual(d.classify(Uint8Array.from([0xf0, 0x01, 0x35, 0x03, ...pk, 0xf7])).patches[0].name, 'Golden Hour');
+    assert.strictEqual(d.classify(Uint8Array.from([0xf0, 0x01, 0x35, 0x03, 1, 2, 3, 0xf7])).ok, false);
+    assert.ok(d.description.nrpn.params.find(p => p.n === 29 && p.dump === 27 && p.dumpHigh === 28));
   });
 
   // Ende-zu-Ende mit virtuellen Geräten
