@@ -16,6 +16,7 @@ Part of **SWTD AUDIO**, next to W1R3D, BR41NROD, SYNC0P, SL1D3 and V0LN4.
   - **M-Vave FM-1 with swtdr34mz mods (0MN1 Native)**: the mod describes itself, 0MN1 builds the editor automatically. Several FM-1s at the same time.
 - **Librarian for every device**: receive dumps, check checksums, keep them in the library, send them back, import/export `.syx`, auto tags (keys, bass, pad …), search, 1-click audition from banks
   - Profiles with format checks: SY77/TG77, JV-2080/1080, JD-990, Alpha Juno 1/2 / MKS-50, M1, microKORG, Proteus 2000 family, K2000/K2500/K2600, Quasimidi Quasar, plus a universal profile for any other SysEx device
+  - **Sequential Take 5** from the shared synth description (`synths/sequential-take-5.json`, format `swtd-synth/1`): the same file the FAKE5 plugin uses to talk to a real Take 5 (its source: FAKE5's `swtd-hw/synths/`). Requests, program and edit-buffer dumps with their names; the NRPN table with each parameter's place in the dump is ready for an editor. New synths described there come to 0MN1 by copying the file into `synths/`.
 - **Modulation via SysEx**: right-click any parameter → LFO (sine, triangle, square, saw, random, drift). The send bus throttles every port to MIDI speed and merges changes, so old synths are never flooded.
 - **SysEx test**: asks the device, checks the reply (missing, truncated, checksum errors) and explains what to fix
 - **Interface loopback test**: sends 4 KB of SysEx through a cable loop and checks every byte. Finds interfaces that cannot handle SysEx properly.
