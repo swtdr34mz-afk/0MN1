@@ -2,9 +2,9 @@
  * warmes Graphit wie ein Rack voller Vintage-Synths, Bernstein-LCD (DX7/M1-Displays), feine Scanlines.
  * Akzent Bernstein, Signal Grün (online), Rot (Fehler). Schriften in Versalien, fast eckig. */
 :root {
-  --bg: #0b0a08; --bg2: #100e0b; --panel: #15120e; --panel2: #1b1712; --line: #2a241b; --line2: #3a3125;
-  --ink: #f4ead7; --ink2: #c9b998; --ink3: #8d7f66;
-  --amber: #ffb000; --amber2: #ffcf66; --amber-dim: #ffb00022; --amber-glow: #ffb00066;
+  --bg: #0b0c0e; --bg2: #0e1013; --panel: #121419; --panel2: #16181e; --line: #17414b; --line2: #1e5866;
+  --ink: #e9eef0; --ink2: #9fc6cf; --ink3: #8a929c;
+  --amber: #00d4ff; --amber2: #9ff0ff; --amber-dim: #00d4ff22; --amber-glow: #00d4ff66;   /* (the glass look: the main light is cyan) */
   --green: #7dff8a; --red: #ff5a45; --blue: #7fb6ff;
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --r: 3px;
@@ -204,3 +204,6 @@ canvas.env { flex: 1; min-width: 0; width: 100%; height: 54px; background: #0c09
 .r3-note { margin: 6px 0 8px; }
 .r3-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .r3-auto { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); cursor: pointer; }
+
+/* the glass look of the SWTD AUDIO tools (13 Dec 2026): dark glass, a faint sheen, cyan light, violet for what is picked */
+body { background: radial-gradient(ellipse at 50% 35%, #17191c 0%, #0b0c0e 70%) fixed; }
